@@ -31,7 +31,9 @@ or `clear` to clear the output. Use Left, Right, Home and End to move, Backspace
 and Delete to edit, and Esc to clear the line. Up and Down browse the last 16
 commands. Moving past the newest entry restores your draft and cursor.
 Both Shift keys and Caps Lock work in the console with the US layout.
-Switching views preserves the console output and unfinished input.
+Page Up and Page Down browse the last 64 lines of output without changing
+your draft. A new command jumps to the latest output. Switching views keeps
+the current scroll position and unfinished input.
 
 Press **F4** for the physical memory map. Addresses are hexadecimal, end
 addresses are exclusive and sizes are in bytes. Use Page Up, Page Down, Home

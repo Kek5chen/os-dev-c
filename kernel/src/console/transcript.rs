@@ -1,11 +1,13 @@
 use super::{LEFT, PROMPT, WIDTH};
-use crate::{Screen, SystemInfo, Uptime};
+use crate::{keyboard::scan, Screen, SystemInfo, Uptime};
 use arrayvec::{ArrayString, ArrayVec};
 use bootloader_api::info::FrameBufferInfo;
 use core::fmt::{self, Write};
 
 const TOP: usize = 4;
 const ROWS: usize = super::INPUT_ROW - TOP - 1;
+const CAPACITY: usize = 4 * ROWS;
+
 #[derive(Default)]
 struct Line {
     text: ArrayString<WIDTH>,
@@ -14,7 +16,9 @@ struct Line {
 
 #[derive(Default)]
 pub(super) struct Transcript {
-    lines: ArrayVec<Line, ROWS>,
+    lines: ArrayVec<Line, CAPACITY>,
+    oldest: usize,
+    rows_above_bottom: usize,
 }
 
 impl Transcript {
@@ -26,6 +30,7 @@ impl Transcript {
         uptime: Uptime,
     ) {
         let input = input.trim();
+        self.rows_above_bottom = 0;
         self.new_line().command = true;
         self.write_str(input).expect("input fits after the prompt");
         let (command, args) = input.split_once(' ').unwrap_or((input, ""));
@@ -42,7 +47,10 @@ impl Transcript {
                 ));
                 self.line(format_args!("uptime Elapsed kernel time"));
             }
-            ("clear", "") => self.lines.clear(),
+            ("clear", "") => {
+                self.lines.clear();
+                self.oldest = 0;
+            }
             ("echo", text) => self.line(format_args!("{text}")),
             ("cpu", "") => self.line(format_args!(
                 "{}",
@@ -78,20 +86,59 @@ impl Transcript {
 
     fn new_line(&mut self) -> &mut Line {
         if self.lines.is_full() {
-            self.lines.remove(0);
+            let slot = self.oldest;
+            self.oldest = (slot + 1) % CAPACITY;
+            self.lines[slot] = Line::default();
+            &mut self.lines[slot]
+        } else {
+            self.lines.push(Line::default());
+            self.lines.last_mut().expect("just started a line")
         }
-        self.lines.push(Line::default());
-        self.lines.last_mut().expect("just started a line")
+    }
+
+    pub(super) fn scroll(&mut self, screen: &mut Screen<'_>, scancode: u32) {
+        let before = self.rows_above_bottom;
+        self.rows_above_bottom = match scancode {
+            scan::PAGE_UP => (before + ROWS).min(self.lines.len().saturating_sub(ROWS)),
+            scan::PAGE_DOWN => before.saturating_sub(ROWS),
+            _ => return,
+        };
+        if self.rows_above_bottom != before {
+            self.draw(screen, ROWS);
+        }
+    }
+
+    fn first_visible(&self) -> usize {
+        self.lines.len().saturating_sub(ROWS) - self.rows_above_bottom
+    }
+
+    fn visible_line(&self, row: usize) -> Option<&Line> {
+        let index = self.first_visible() + row;
+        if index >= self.lines.len() {
+            return None;
+        }
+        Some(&self.lines[(self.oldest + index) % CAPACITY])
     }
 
     pub(super) fn draw(&self, screen: &mut Screen<'_>, previous_rows: usize) {
-        let start = if self.lines.is_full() || self.lines.is_empty() {
+        if self.lines.len() > ROWS {
+            let first = self.first_visible() + 1;
+            let last = first + ROWS - 1;
+            screen.print(
+                23,
+                2,
+                format_args!("PgUp / PgDn   {first:>2}-{last} of {}", self.lines.len()),
+            );
+        } else if previous_rows == ROWS {
+            screen.print(23, 2, format_args!("{:25}", ""));
+        }
+        let start = if self.lines.len() > ROWS || self.lines.is_empty() {
             0
         } else {
             previous_rows
         };
-        for row in start..previous_rows.max(self.lines.len()) {
-            let line = self.lines.get(row);
+        for row in start..previous_rows.max(self.visible_rows()) {
+            let line = self.visible_line(row);
             let text = line.map_or("", |line| line.text.as_str());
             let mut column = LEFT;
             if line.is_some_and(|line| line.command) {
@@ -107,92 +154,28 @@ impl Transcript {
         }
     }
 
-    pub(super) fn len(&self) -> usize {
-        self.lines.len()
+    pub(super) fn visible_rows(&self) -> usize {
+        self.lines.len().min(ROWS)
     }
 }
 
 impl Write for Transcript {
     fn write_str(&mut self, text: &str) -> fmt::Result {
+        let mut line = if self.lines.is_empty() {
+            self.new_line()
+        } else {
+            let last = (self.oldest + self.lines.len() - 1) % CAPACITY;
+            &mut self.lines[last]
+        };
         for ch in text.chars() {
-            if self
-                .lines
-                .last_mut()
-                .is_some_and(|line| line.text.try_push(ch).is_ok())
-            {
-                continue;
+            if line.text.try_push(ch).is_err() {
+                line = self.new_line();
+                line.text.push(ch);
             }
-            self.new_line().text.push(ch);
         }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use bootloader_api::info::PixelFormat;
-
-    fn run(output: &mut Transcript, command: &str) {
-        let system = SystemInfo {
-            processor: Some("Test CPU"),
-            regions: &[],
-            kernel_bytes: 0,
-        };
-        let display = FrameBufferInfo {
-            width: 640,
-            height: 200,
-            stride: 640,
-            byte_len: 640 * 200 * 3,
-            bytes_per_pixel: 3,
-            pixel_format: PixelFormat::Bgr,
-        };
-        output.execute(command, &system, display, Uptime::from_ticks(21));
-    }
-
-    #[test]
-    fn commands_read_the_boot_environment() {
-        let mut output = Transcript::default();
-        run(&mut output, "cpu");
-        run(&mut output, "mem");
-        run(&mut output, "video");
-        run(&mut output, "uptime");
-        assert_eq!(output.lines[7].text.as_str(), "00:00:01");
-        assert_eq!(output.lines[1].text.as_str(), "Test CPU");
-        assert_eq!(
-            output.lines[3].text.as_str(),
-            "0 KiB usable, 0 KiB in the largest region"
-        );
-        assert_eq!(
-            output.lines[5].text.as_str(),
-            "640 x 200 pixels, Bgr, 24 bits per pixel"
-        );
-    }
-
-    #[test]
-    fn wrapping_and_scrolling_keep_the_newest_complete_rows() {
-        let mut output = Transcript::default();
-        output.line(format_args!("{:>width$}", "x", width = WIDTH + 1));
-        assert_eq!(output.lines[0].text.len(), WIDTH);
-        assert_eq!(output.lines[1].text.as_str(), "x");
-        for index in 0..=ROWS {
-            output.line(format_args!("{index}"));
-        }
-        assert_eq!(output.len(), ROWS);
-        assert_eq!(output.lines[0].text.as_str(), "1");
-        assert_eq!(output.lines[ROWS - 1].text.as_str(), ROWS.to_string());
-    }
-
-    #[test]
-    fn clear_requires_an_exact_command() {
-        let mut output = Transcript::default();
-        run(&mut output, "   echo  a   b  ");
-        run(&mut output, "clear all");
-        run(&mut output, "clearer");
-        assert_eq!(output.lines[1].text.as_str(), "a   b");
-        assert_eq!(output.lines[3].text.as_str(), "clear takes no arguments");
-        assert!(output.lines[5].text.starts_with("Unknown command"));
-        run(&mut output, "  clear ");
-        assert!(output.lines.is_empty());
-    }
-}
+mod tests;

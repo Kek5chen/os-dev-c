@@ -172,3 +172,29 @@ fn timer_advances_during_idle_and_across_views() {
     machine.expect_uptime(3, 5, next);
     machine.expect_sleep(true);
 }
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn scrollback_leaves_the_prompt_intact() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> _");
+    for key in ["e", "c", "h", "o", "spc", "a", "ret", "c", "p", "u", "ret"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 6, "kxos> cpu");
+    for _ in 0..7 {
+        machine.press("up");
+        machine.press("ret");
+    }
+    machine.expect_text(23, 2, "PgUp / PgDn    3-18 of 18");
+    machine.press("x");
+    machine.press("pgup");
+    machine.expect_text(23, 2, "PgUp / PgDn    1-16 of 18");
+    machine.expect_text(3, 4, "kxos> echo a");
+    machine.expect_text(3, 21, "kxos> x_");
+    machine.press("pgdn");
+    machine.expect_text(3, 4, "kxos> cpu   ");
+    machine.expect_text(3, 21, "kxos> x_");
+}

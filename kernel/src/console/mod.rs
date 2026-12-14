@@ -2,6 +2,7 @@ mod editor;
 mod transcript;
 
 use crate::{
+    keyboard::scan,
     screen::{CYAN, GREEN},
     KeyPress, Screen, SystemInfo, Uptime,
 };
@@ -38,11 +39,15 @@ impl Console {
         system: &SystemInfo<'_>,
         uptime: Uptime,
     ) {
+        if matches!(key.scancode, scan::PAGE_UP | scan::PAGE_DOWN) {
+            self.transcript.scroll(screen, key.scancode);
+            return;
+        }
         let previous_len = self.editor.text().len();
         let start = if key.keycode == b'\n' {
             let input = self.editor.text().trim();
             if !input.is_empty() {
-                let previous_rows = self.transcript.len();
+                let previous_rows = self.transcript.visible_rows();
                 self.transcript.execute(input, system, screen.info, uptime);
                 self.transcript.draw(screen, previous_rows);
             }
