@@ -93,3 +93,34 @@ fn recall_evicts_the_oldest_command() {
     editor.press(scan::DOWN);
     assert_eq!(editor.text(), "");
 }
+
+#[test]
+fn completion_cycles_matches_and_resets_after_edits() {
+    let mut editor = Editor::default();
+    editor.type_bytes("c\t");
+    assert_eq!(editor.text(), "cpu");
+    editor.type_bytes("\t");
+    assert_eq!(editor.text(), "clear");
+    editor.type_bytes("\t");
+    assert_eq!(editor.text(), "cpu");
+    editor.type_bytes("\x1bu\t");
+    assert_eq!(editor.text(), "uptime");
+    editor.submit();
+    editor.type_bytes("echo c\t");
+    assert_eq!(editor.text(), "echo c");
+    editor.type_bytes("\x1bxyz\t");
+    assert_eq!(editor.text(), "xyz");
+}
+
+#[test]
+fn tab_can_reach_every_command_without_typing() {
+    use crate::console::command::COMMANDS;
+    let mut editor = Editor::default();
+    for (name, _, _) in COMMANDS {
+        editor.type_bytes("\t");
+        assert_eq!(editor.text(), *name);
+        assert!(name.is_ascii());
+    }
+    editor.type_bytes("\t");
+    assert_eq!(editor.text(), COMMANDS[0].0);
+}

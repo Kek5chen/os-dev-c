@@ -156,6 +156,15 @@ fn console_edits_and_recalls_commands() {
         machine.press(key);
     }
     machine.expect_text(3, 21, "kxos> abc_   ");
+    for key in ["esc", "c", "tab"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 21, "kxos> cpu_");
+    machine.press("tab");
+    machine.expect_text(3, 21, "kxos> clear_");
+    machine.press("ret");
+    machine.expect_text(3, 21, "kxos> _     ");
+    machine.expect_text(3, 4, "             ");
 }
 
 #[test]

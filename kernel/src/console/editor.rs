@@ -1,4 +1,4 @@
-use super::{INPUT_ROW, INPUT_WIDTH, LEFT, PROMPT};
+use super::{command::Completion, INPUT_ROW, INPUT_WIDTH, LEFT, PROMPT};
 use crate::{keyboard::scan, KeyPress, Screen};
 use arrayvec::ArrayVec;
 
@@ -11,6 +11,7 @@ pub(super) struct Editor {
     cursor: usize,
     history: ArrayVec<Input, HISTORY_SIZE>,
     recall: Option<Recall>,
+    completion: Completion,
 }
 
 struct Recall {
@@ -38,10 +39,15 @@ impl Editor {
         self.input.clear();
         self.cursor = 0;
         self.recall = None;
+        self.completion = Completion::default();
     }
 
     // the returned column is the first cell that needs repainting
     pub(super) fn edit(&mut self, key: KeyPress) -> Option<usize> {
+        if key.keycode == b'\t' {
+            return self.complete();
+        }
+        self.completion = Completion::default();
         let before = self.cursor;
         match (key.scancode, key.keycode) {
             (scan::UP, _) => return self.older(),
@@ -65,6 +71,19 @@ impl Editor {
             _ => return None,
         }
         Some(before.min(self.cursor))
+    }
+
+    fn complete(&mut self) -> Option<usize> {
+        if self.cursor != self.input.len() {
+            return None;
+        }
+        let name = self.completion.cycle(&self.input)?;
+        self.input.clear();
+        self.input
+            .try_extend_from_slice(name.as_bytes())
+            .expect("command names fit the prompt");
+        self.cursor = self.input.len();
+        Some(0)
     }
 
     fn older(&mut self) -> Option<usize> {

@@ -1,6 +1,9 @@
 mod pci;
 
-use super::{Environment, LEFT, PROMPT, WIDTH};
+use super::{
+    command::{Command, COMMANDS},
+    Environment, LEFT, PROMPT, WIDTH,
+};
 use crate::{keyboard::scan, Screen};
 use arrayvec::{ArrayString, ArrayVec};
 use core::fmt::{self, Write};
@@ -34,34 +37,26 @@ impl Transcript {
         self.rows_above_bottom = 0;
         self.new_line().command = true;
         self.write_str(input).expect("input fits after the prompt");
-        let (command, args) = input.split_once(' ').unwrap_or((input, ""));
+        let (name, args) = input.split_once(' ').unwrap_or((input, ""));
+        let Some(&(_, command, _)) = COMMANDS.iter().find(|(candidate, _, _)| *candidate == name)
+        else {
+            self.line(format_args!("Unknown command. Type help to list commands."));
+            return;
+        };
         match (command, args.trim_start()) {
-            ("help", "") => {
-                self.line(format_args!(
-                    "cpu    Processor name       mem    Usable RAM at boot"
-                ));
-                self.line(format_args!(
-                    "echo   Print text           video  Framebuffer details"
-                ));
-                self.line(format_args!(
-                    "clear  Clear the console    help   Show commands"
-                ));
-                self.line(format_args!(
-                    "uptime Elapsed kernel time  pci    List PCI devices"
-                ));
-            }
-            ("clear", "") => {
+            (Command::Help, "") => self.help(),
+            (Command::Clear, "") => {
                 self.lines.clear();
                 self.oldest = 0;
             }
-            ("pci", args) => self.pci(args, pci),
-            ("echo", text) => self.line(format_args!("{text}")),
-            ("cpu", "") => self.line(format_args!(
+            (Command::Pci, args) => self.pci(args, pci),
+            (Command::Echo, text) => self.line(format_args!("{text}")),
+            (Command::Cpu, "") => self.line(format_args!(
                 "{}",
                 system.processor.unwrap_or("No CPU brand string")
             )),
-            ("uptime", "") => self.line(format_args!("{uptime}")),
-            ("mem", "") => {
+            (Command::Uptime, "") => self.line(format_args!("{uptime}")),
+            (Command::Mem, "") => {
                 let memory = system.usable_memory();
                 self.line(format_args!(
                     "{} KiB usable, {} KiB in the largest region",
@@ -69,17 +64,25 @@ impl Transcript {
                     memory.largest_bytes / 1024
                 ));
             }
-            ("video", "") => self.line(format_args!(
+            (Command::Video, "") => self.line(format_args!(
                 "{} x {} pixels, {:?}, {} bits per pixel",
                 display.width,
                 display.height,
                 display.pixel_format,
                 display.bytes_per_pixel * 8
             )),
-            ("help" | "clear" | "cpu" | "mem" | "video" | "uptime", _) => {
-                self.line(format_args!("{command} takes no arguments"))
+            _ => self.line(format_args!("{name} takes no arguments")),
+        }
+    }
+
+    fn help(&mut self) {
+        for row in COMMANDS.chunks(2) {
+            let (left, _, description) = row[0];
+            if let Some((right, _, other)) = row.get(1) {
+                self.line(format_args!("{left:<8}{description:<24}{right:<8}{other}"));
+            } else {
+                self.line(format_args!("{left:<8}{description}"));
             }
-            _ => self.line(format_args!("Unknown command. Type help to list commands.")),
         }
     }
 

@@ -26,7 +26,8 @@ Press **F2** for processor, boot memory and framebuffer details. The uptime
 readout counts elapsed seconds from the programmable interval timer. **F1** returns
 to the keyboard readout and disarms the test.
 
-Press **F3** to open the console. Type `help` for commands, `cpu`, `mem` or
+Press **F3** to open the console. Tab completes a command name. Press Tab
+again to cycle through matches. Type `help` for commands, `cpu`, `mem` or
 `video` for hardware details, `uptime` for elapsed kernel time, `echo` to print text,
 or `clear` to clear the output. Use Left, Right, Home and End to move, Backspace
 and Delete to edit, and Esc to clear the line. Up and Down browse the last 16

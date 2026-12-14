@@ -1,3 +1,4 @@
+mod command;
 mod editor;
 mod transcript;
 
@@ -33,7 +34,7 @@ impl Console {
     pub(crate) fn draw(&self, screen: &mut Screen<'_>) {
         screen.clear();
         screen.print(LEFT, 2, format_args!("KXOS console"));
-        const HINT: &str = "help  Commands";
+        const HINT: &str = "Tab  Complete   help  List";
         screen.print(LEFT + WIDTH - HINT.len(), 2, format_args!("{HINT}"));
         self.transcript.draw(screen, 0);
         screen.prompt(INPUT_ROW);
