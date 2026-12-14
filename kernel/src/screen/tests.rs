@@ -28,13 +28,16 @@ impl Screen<'_> {
 }
 
 #[test]
-fn title_is_centered_between_cells() {
+fn even_and_odd_length_titles_are_centered() {
     let info = layout(PixelFormat::Rgb, 4);
     let mut buffer = vec![0xff; info.byte_len];
     let mut screen = Screen::new(info, &mut buffer).unwrap();
     Demo::start(&mut screen);
-    screen.assert_text(260, 12, "Welcome to KXOS", GREEN);
+    screen.assert_text(256, 12, "Welcome to NUL-7", GREEN);
     screen.assert_text(34 * 8, 14, "Scancode   0  ", GREEN);
+
+    screen.center(13, "NUL-7");
+    screen.assert_text(300, 13, "NUL-7", GREEN);
 }
 
 #[test]

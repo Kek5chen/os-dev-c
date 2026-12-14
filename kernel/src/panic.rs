@@ -15,7 +15,7 @@ pub(super) fn halt(message: impl fmt::Display) -> ! {
     if let Some(mut screen) = SCREEN.get().and_then(Mutex::try_lock) {
         PanicReport(&message).draw(&mut screen);
     }
-    serial::write_line(format_args!("KXOS halted: {message}"));
+    serial::write_line(format_args!("NUL-7 halted: {message}"));
     loop {
         hlt();
     }

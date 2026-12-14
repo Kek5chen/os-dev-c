@@ -1,6 +1,6 @@
-# KXOS
+# NUL-7
 
-KXOS is a small x86-64 operating system written in Rust. It boots via BIOS,
+NUL-7 is a small x86-64 operating system written in Rust. It boots via BIOS,
 installs its interrupt descriptor table (IDT) and draws an 80 by 25 text grid
 on the framebuffer. Double faults and non-maskable interrupts each have a
 dedicated 16 KiB stack so diagnostics can run after a kernel stack overflow.
@@ -27,10 +27,11 @@ readout and hardware interrupt counts refresh once a second. Keyboard IRQs
 include releases and extended scan bytes, so their count can exceed the
 number of keys pressed. **F1** returns to the keyboard and disarms the test.
 
-Press **F3** to open the console. Tab completes a command name. Press Tab
-again to cycle through matches. Type `help` for commands, `cpu`, `mem` or
-`video` for hardware details, `uptime` for elapsed kernel time, or `irqs` for interrupt
-counts. Use `echo` to print text or `clear` to clear the output.
+Press **F3** to open the console. At the `nul>` prompt, Tab completes a
+command name. Press Tab again to cycle through matches. Type `help` to list
+commands, `cpu`, `mem` or `video` for hardware details, `uptime` for elapsed
+kernel time, or `irqs` for interrupt counts. Use `echo` to print text or
+`clear` to clear the output.
 Use Left, Right, Home and End to move, Backspace
 and Delete to edit, and Esc to clear the line. Up and Down browse the last 16
 commands. Moving past the newest entry restores your draft and cursor.
@@ -55,7 +56,7 @@ In F3, `mem 0x100000` looks up the region containing that physical address.
 It only consults the boot map and does not dereference the address.
 
 To see panic diagnostics even when the framebuffer cannot be used, run
-`cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
+`cargo run --release -- -serial stdio` in the Nix shell. NUL-7 writes the
 halt reason to the bootloader's COM1 port. CPU exceptions also report the
 vector, saved instruction and stack pointers, and flags. Page faults include
 the faulting linear address from CR2.

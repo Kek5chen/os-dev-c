@@ -51,7 +51,7 @@ impl SystemInfo<'_> {
         let memory = self.usable_memory();
         let display = screen.info;
         screen.clear();
-        screen.center(3, "KXOS system");
+        screen.center(3, "NUL-7 system");
         if let Some(name) = self.processor {
             screen.print(8, 6, format_args!("Processor       {name}"));
         }

@@ -7,7 +7,7 @@ pub(crate) struct Demo {
 impl Demo {
     pub(crate) fn start(screen: &mut Screen<'_>) -> Self {
         screen.clear();
-        screen.center(12, "Welcome to KXOS");
+        screen.center(12, "Welcome to NUL-7");
         screen.print(5, 3, format_args!("a  Arm test"));
         screen.print(5, 4, format_args!("b  Trigger interrupt"));
         screen.print(34, 14, format_args!("Scancode   0"));

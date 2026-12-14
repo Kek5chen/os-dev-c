@@ -14,7 +14,7 @@ use transcript::Transcript;
 const CTRL_L: u8 = 12;
 const LEFT: usize = 3;
 const WIDTH: usize = crate::screen::COLUMNS - 2 * LEFT;
-const PROMPT: &str = "kxos> ";
+const PROMPT: &str = "nul> ";
 const INPUT_ROW: usize = 21;
 const INPUT_WIDTH: usize = WIDTH - PROMPT.len() - 1;
 
@@ -35,7 +35,7 @@ pub(crate) struct Console {
 impl Console {
     pub(crate) fn draw(&self, screen: &mut Screen<'_>) {
         screen.clear();
-        screen.print(LEFT, 2, format_args!("KXOS console"));
+        screen.print(LEFT, 2, format_args!("NUL-7 console"));
         const HINT: &str = "Tab  Complete   help  List";
         screen.print(LEFT + WIDTH - HINT.len(), 2, format_args!("{HINT}"));
         self.transcript.draw(screen, 0);

@@ -60,6 +60,7 @@ fn system_view_and_disarmed_return() {
     machine.press("a");
     machine.expect_text(5, 22, "Test armed");
     machine.press("f2");
+    machine.expect_text(34, 3, "NUL-7 system");
     machine.expect_text(8, 15, "Display         1280 x 720 pixels");
     machine.expect_text(8, 11, "Usable RAM");
     machine.press("f4");
@@ -95,7 +96,7 @@ fn keyboard_and_armed_interrupt() {
     let reason = "Divide error";
     machine.expect_frame(&frame(&keys, Some(reason)));
     machine.expect_halt(reason);
-    machine.expect_exception("KXOS interrupt 0: RIP=0x");
+    machine.expect_exception("NUL-7 interrupt 0: RIP=0x");
 }
 
 #[test]
@@ -104,33 +105,34 @@ fn console_keeps_input_and_output_across_views() {
     let mut machine = Machine::boot();
     machine.expect_frame(&frame(&[], None));
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> _");
+    machine.expect_text(3, 2, "NUL-7 console");
+    machine.expect_text(3, 21, "nul> _");
     for key in ["e", "c", "h", "o", "spc", "a", "b", "c", "backspace"] {
         machine.press(key);
     }
-    machine.expect_text(3, 21, "kxos> echo ab_ ");
+    machine.expect_text(3, 21, "nul> echo ab_ ");
     machine.press("ret");
     machine.expect_text(3, 5, "ab");
     machine.press("m");
-    machine.expect_text(3, 21, "kxos> m_ ");
+    machine.expect_text(3, 21, "nul> m_ ");
     machine.press("f1");
     machine.expect_frame(&frame(&[], None));
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> m_");
-    machine.expect_text(3, 4, "kxos> echo ab");
+    machine.expect_text(3, 21, "nul> m_");
+    machine.expect_text(3, 4, "nul> echo ab");
     machine.expect_text(3, 5, "ab");
     machine.press("esc");
-    machine.expect_text(3, 21, "kxos> _ ");
+    machine.expect_text(3, 21, "nul> _ ");
     machine.command(
         "send-key",
         json!({"keys": [
             {"type":"qcode","data":"shift"}, {"type":"qcode","data":"1"}
         ]}),
     );
-    machine.expect_text(3, 21, "kxos> !_");
+    machine.expect_text(3, 21, "nul> !_");
     machine.press("caps_lock");
     machine.press("z");
-    machine.expect_text(3, 21, "kxos> !Z_");
+    machine.expect_text(3, 21, "nul> !Z_");
 }
 
 #[test]
@@ -139,31 +141,31 @@ fn console_edits_and_recalls_commands() {
     let mut machine = Machine::boot();
     machine.expect_frame(&frame(&[], None));
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> _");
+    machine.expect_text(3, 21, "nul> _");
     for key in [
         "e", "c", "o", "spc", "x", "z", "home", "right", "right", "h", "end", "left", "delete",
     ] {
         machine.press(key);
     }
-    machine.expect_text(3, 21, "kxos> echo x_ ");
+    machine.expect_text(3, 21, "nul> echo x_ ");
     machine.press("ret");
     machine.expect_text(3, 5, "x");
     for key in ["a", "c", "left", "up"] {
         machine.press(key);
     }
-    machine.expect_text(3, 21, "kxos> echo x_");
+    machine.expect_text(3, 21, "nul> echo x_");
     for key in ["down", "b", "end"] {
         machine.press(key);
     }
-    machine.expect_text(3, 21, "kxos> abc_   ");
+    machine.expect_text(3, 21, "nul> abc_   ");
     for key in ["esc", "c", "tab"] {
         machine.press(key);
     }
-    machine.expect_text(3, 21, "kxos> cpu_");
+    machine.expect_text(3, 21, "nul> cpu_");
     machine.press("tab");
-    machine.expect_text(3, 21, "kxos> clear_");
+    machine.expect_text(3, 21, "nul> clear_");
     machine.press("ret");
-    machine.expect_text(3, 21, "kxos> _     ");
+    machine.expect_text(3, 21, "nul> _     ");
     machine.expect_text(3, 4, "             ");
 }
 
@@ -185,7 +187,7 @@ fn timer_advances_during_idle_and_across_views() {
     machine.press("x");
     machine.expect_counter(24, 21, keyboard + 1);
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> _");
+    machine.expect_text(3, 21, "nul> _");
     for key in ["u", "p", "t", "i", "m", "e", "ret"] {
         machine.press(key);
     }
@@ -207,11 +209,11 @@ fn scrollback_leaves_the_prompt_intact() {
     let mut machine = Machine::boot();
     machine.expect_frame(&frame(&[], None));
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> _");
+    machine.expect_text(3, 21, "nul> _");
     for key in ["e", "c", "h", "o", "spc", "a", "ret", "c", "p", "u", "ret"] {
         machine.press(key);
     }
-    machine.expect_text(3, 6, "kxos> cpu");
+    machine.expect_text(3, 6, "nul> cpu");
     for _ in 0..7 {
         machine.press("up");
         machine.press("ret");
@@ -220,11 +222,11 @@ fn scrollback_leaves_the_prompt_intact() {
     machine.press("x");
     machine.press("pgup");
     machine.expect_text(23, 2, "PgUp / PgDn    1-16 of 18");
-    machine.expect_text(3, 4, "kxos> echo a");
-    machine.expect_text(3, 21, "kxos> x_");
+    machine.expect_text(3, 4, "nul> echo a");
+    machine.expect_text(3, 21, "nul> x_");
     machine.press("pgdn");
-    machine.expect_text(3, 4, "kxos> cpu   ");
-    machine.expect_text(3, 21, "kxos> x_");
+    machine.expect_text(3, 4, "nul> cpu   ");
+    machine.expect_text(3, 21, "nul> x_");
     machine.command(
         "send-key",
         json!({"keys": [
@@ -233,7 +235,7 @@ fn scrollback_leaves_the_prompt_intact() {
     );
     machine.expect_text(3, 4, "            ");
     machine.expect_sleep(true);
-    machine.expect_text(3, 21, "kxos> x_");
+    machine.expect_text(3, 21, "nul> x_");
     machine.expect_text(23, 2, "                         ");
 }
 
@@ -252,7 +254,7 @@ fn pci_inventory_matches_the_emulated_bus() {
     let devices = root["devices"].as_array().unwrap();
     assert!(!devices.is_empty());
     machine.press("f3");
-    machine.expect_text(3, 21, "kxos> _");
+    machine.expect_text(3, 21, "nul> _");
     for key in ["p", "c", "i", "ret"] {
         machine.press(key);
     }

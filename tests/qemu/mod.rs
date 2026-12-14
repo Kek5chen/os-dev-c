@@ -145,7 +145,7 @@ impl Machine {
         self.command("cont", json!({}));
         let ip = register(&registers, "RIP=");
         let sp = register(&registers, "RSP=");
-        format!("KXOS interrupt 2: RIP={ip:#018x} RSP={sp:#018x} RFLAGS=")
+        format!("NUL-7 interrupt 2: RIP={ip:#018x} RSP={sp:#018x} RFLAGS=")
     }
 
     pub(super) fn expect_exception(&self, prefix: &str) {
@@ -202,7 +202,7 @@ impl Machine {
     pub(super) fn expect_halt(&mut self, reason: &str) {
         self.expect_sleep(false);
         let log = fs::read_to_string(self.files.path().join("serial.log")).unwrap();
-        let expected = format!("KXOS halted: {reason}");
+        let expected = format!("NUL-7 halted: {reason}");
         assert!(log.lines().any(|line| line == expected), "{log}");
     }
 }
