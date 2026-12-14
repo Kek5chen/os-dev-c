@@ -6,7 +6,7 @@ use snafu::Snafu;
 const COLUMNS: usize = 80;
 const ROWS: usize = 25;
 const GLYPH_SIZE: usize = 8;
-const GREEN: [u8; 3] = [0x55, 0xff, 0x55];
+pub(crate) const GREEN: [u8; 3] = [0x55, 0xff, 0x55];
 pub(crate) const RED: [u8; 3] = [0xff, 0x55, 0x55];
 
 /// Why the supplied framebuffer cannot hold the text grid.
@@ -23,7 +23,7 @@ pub enum ScreenError {
 /// An 80 by 25 text grid over a borrowed framebuffer.
 pub struct Screen<'a> {
     buffer: &'a mut [u8],
-    info: FrameBufferInfo,
+    pub(crate) info: FrameBufferInfo,
     scale_x: usize,
     scale_y: usize,
     x_pixels: usize,

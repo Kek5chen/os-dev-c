@@ -21,6 +21,7 @@ snafu = { version = "0.8", default-features = false, features = ["rust_1_81"] }
 
 [target.'cfg(target_os = "none")'.dependencies]
 pic8259 = { version = "0.11", default-features = false }
+raw-cpuid = "10.7"
 spin = { version = "0.9.8", default-features = false, features = ["spin_mutex", "once"] }
 uart_16550 = "0.8.1"
 x86_64 = { version = "0.15", default-features = false, features = ["instructions", "abi_x86_interrupt"] }

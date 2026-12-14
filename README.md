@@ -21,6 +21,9 @@ Press **a** to arm the interrupt test, then **b** to issue `int 0`.
 The divide error handler prints a kernel panic and halts the CPU. Reset QEMU
 to start again. Before the test is armed, **b** behaves like any other letter.
 
+Press **F2** for processor, boot memory and framebuffer details. **F1** returns
+to the keyboard readout and disarms the test.
+
 To see panic diagnostics even when the framebuffer cannot be used, run
 `cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
 halt reason to the bootloader's COM1 port.

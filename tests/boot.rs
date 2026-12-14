@@ -1,7 +1,7 @@
 mod qemu;
 
 use bootloader_api::info::{FrameBufferInfo, PixelFormat};
-use osdev_kernel::{Action, Demo, KeyPress, PanicReport, Screen};
+use osdev_kernel::{Action, KeyPress, Monitor, PanicReport, Screen, SystemInfo};
 use qemu::Machine;
 use serde_json::json;
 
@@ -18,10 +18,17 @@ fn frame(keys: &[(u32, u8)], failure: Option<&str>) -> Vec<u8> {
     let offset = ppm.len();
     ppm.resize(offset + info.byte_len, 0);
     let mut screen = Screen::new(info, &mut ppm[offset..]).unwrap();
-    let mut demo = Demo::start(&mut screen);
+    let mut monitor = Monitor::start(
+        &mut screen,
+        SystemInfo {
+            processor: None,
+            regions: &[],
+            kernel_bytes: 0,
+        },
+    );
     for &(scancode, keycode) in keys {
         assert_eq!(
-            demo.press(&mut screen, KeyPress { scancode, keycode }),
+            monitor.press(&mut screen, KeyPress { scancode, keycode }),
             Action::Continue
         );
     }
@@ -40,6 +47,22 @@ fn nmi_before_keyboard_input() {
     let reason = "Non-maskable interrupt";
     machine.expect_frame(&frame(&[], Some(reason)));
     machine.expect_halt(reason);
+}
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn system_view_and_disarmed_return() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    machine.press("a");
+    machine.expect_text(5, 22, "Test armed");
+    machine.press("f2");
+    machine.expect_text(8, 15, "Display         1280 x 720 pixels");
+    machine.expect_text(8, 11, "Usable RAM");
+    machine.press("f1");
+    machine.expect_frame(&frame(&[], None));
+    machine.press("b");
+    machine.expect_frame(&frame(&[(48, b'b')], None));
 }
 
 #[test]

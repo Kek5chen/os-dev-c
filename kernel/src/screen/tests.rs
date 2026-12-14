@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Action, Demo, Keyboard, PanicReport};
+use crate::{demo::Demo, Action, Keyboard, PanicReport};
 
 fn layout(pixel_format: PixelFormat, bytes_per_pixel: usize) -> FrameBufferInfo {
     FrameBufferInfo {

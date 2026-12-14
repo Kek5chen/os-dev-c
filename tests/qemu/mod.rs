@@ -75,17 +75,43 @@ impl Machine {
     }
 
     pub(super) fn expect_frame(&mut self, expected: &[u8]) {
+        self.wait_for_display("frame", |frame| frame == expected);
+    }
+
+    pub(super) fn expect_text(&mut self, column: usize, row: usize, text: &str) {
+        self.wait_for_display(text, |frame| {
+            let Some(rgb) = frame.strip_prefix(b"P6\n1280 720\n255\n") else {
+                return false;
+            };
+            text.bytes().enumerate().all(|(index, byte)| {
+                let x = (column + index) * 16;
+                let y = 60 + row * 24;
+                font8x8::legacy::BASIC_LEGACY[usize::from(byte)]
+                    .iter()
+                    .enumerate()
+                    .all(|(dy, bits)| {
+                        (0..8).all(|dx| {
+                            let offset = ((y + dy * 3) * 1280 + x + dx * 2) * 3;
+                            let lit = rgb[offset..offset + 3] != [0; 3];
+                            lit == (bits & (1 << dx) != 0)
+                        })
+                    })
+            })
+        });
+    }
+
+    fn wait_for_display(&mut self, expected: &str, matches: impl Fn(&[u8]) -> bool) {
         let path = self.files.path().join("frame.ppm");
         let deadline = Instant::now() + TIMEOUT;
         loop {
             self.command("screendump", json!({"filename": path}));
             let frame = fs::read(&path).unwrap();
-            if frame == expected {
+            if matches(&frame) {
                 return;
             }
             assert!(
                 Instant::now() < deadline,
-                "unexpected display, serial log: {}",
+                "waiting for {expected:?}, serial log: {}",
                 fs::read_to_string(self.files.path().join("serial.log")).unwrap()
             );
             thread::sleep(Duration::from_millis(30));
