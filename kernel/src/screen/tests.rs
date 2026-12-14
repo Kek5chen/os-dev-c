@@ -159,3 +159,33 @@ fn memory_pages_clear_stale_regions_and_preserve_firmware_tags() {
     map.press(&mut screen, scan::HOME);
     screen.assert_text(2 * 8, 21, "Regions 1-15 of 16 ", GREEN);
 }
+
+#[test]
+fn switching_views_matches_a_fresh_frame_even_with_half_cell_overlap() {
+    for (format, bpp) in [(PixelFormat::Bgr, 3), (PixelFormat::Rgb, 4)] {
+        let mut info = layout(format, bpp);
+        info.width = 645;
+        info.height = 209;
+        info.byte_len = info.stride * info.height * bpp;
+        let mut buffer = vec![0xac; info.byte_len + 13];
+        let mut screen = Screen::new(info, &mut buffer).unwrap();
+        screen.clear();
+        assert!(screen.buffer.iter().all(|byte| *byte == 0));
+        screen.center(0, "odd");
+        screen.print(0, 0, format_args!("left"));
+        screen.print(79, 0, format_args!("r"));
+        screen.print(0, 24, format_args!("last"));
+        screen.center(0, "    ");
+        screen.cursor(79, 24, Some(b'a'));
+        screen.clear();
+        assert!(screen.buffer.iter().all(|byte| *byte == 0));
+        screen.clear();
+        screen.center(12, "second view");
+        let mut fresh = vec![0; info.byte_len];
+        Screen::new(info, &mut fresh)
+            .unwrap()
+            .center(12, "second view");
+        assert_eq!(screen.buffer, fresh);
+        assert_eq!(&buffer[info.byte_len..], &[0xac; 13]);
+    }
+}

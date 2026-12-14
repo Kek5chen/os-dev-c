@@ -1,5 +1,8 @@
 use bootloader_api::info::{FrameBufferInfo, PixelFormat};
-use core::fmt::{self, Write};
+use core::{
+    fmt::{self, Write},
+    ops::Range,
+};
 use font8x8::legacy::BASIC_LEGACY;
 use snafu::Snafu;
 
@@ -30,6 +33,8 @@ pub struct Screen<'a> {
     x_pixels: usize,
     row: usize,
     color: [u8; 3],
+    // before the first clear the bootloader may have written anywhere
+    painted: Option<[Range<usize>; ROWS]>,
 }
 
 impl<'a> Screen<'a> {
@@ -67,13 +72,32 @@ impl<'a> Screen<'a> {
             x_pixels: 0,
             row: 0,
             color: GREEN,
+            painted: None,
         })
     }
 
     pub(crate) fn clear(&mut self) {
-        for byte in &mut *self.buffer {
-            // SAFETY: the bootloader grants exclusive access to this mapped framebuffer.
-            unsafe { core::ptr::write_volatile(byte, 0) };
+        let Some(rows) = self.painted.as_mut() else {
+            clear_bytes(self.buffer);
+            self.painted = Some(core::array::from_fn(|_| 0..0));
+            return;
+        };
+
+        let height = GLYPH_SIZE * self.scale_y;
+        let top = (self.info.height - ROWS * height) / 2;
+        let stride_bytes = self.info.stride * self.info.bytes_per_pixel;
+        for (row, span) in rows.iter_mut().enumerate() {
+            if Range::is_empty(span) {
+                continue;
+            }
+            let start = span.start * self.info.bytes_per_pixel;
+            let end = span.end * self.info.bytes_per_pixel;
+            let y = top + row * height;
+            for dy in 0..height {
+                let offset = (y + dy) * stride_bytes;
+                clear_bytes(&mut self.buffer[offset + start..offset + end]);
+            }
+            *span = 0..0;
         }
     }
 
@@ -114,18 +138,44 @@ impl<'a> Screen<'a> {
         }
     }
 
+    // spans use pixels because centered text can start half a cell off the grid
+    fn mark_glyph(&mut self, width: usize, has_ink: bool) -> bool {
+        let Some(rows) = &mut self.painted else {
+            return true;
+        };
+        let span = &mut rows[self.row];
+        let end = self.x_pixels + width;
+        let overlaps = span.start < end && self.x_pixels < span.end;
+        if has_ink {
+            span.start = if Range::is_empty(span) {
+                self.x_pixels
+            } else {
+                span.start.min(self.x_pixels)
+            };
+            span.end = span.end.max(end);
+        }
+        overlaps
+    }
+
     fn draw_glyph(&mut self, glyph: &[u8; GLYPH_SIZE]) {
         let width = GLYPH_SIZE * self.scale_x;
         let height = GLYPH_SIZE * self.scale_y;
         let y = (self.info.height - ROWS * height) / 2 + self.row * height;
         let bpp = self.info.bytes_per_pixel;
+        let needs_erase = self.mark_glyph(width, *glyph != [0; GLYPH_SIZE]);
 
         for dy in 0..height {
             let bits = glyph[dy / self.scale_y];
+            if !needs_erase && bits == 0 {
+                continue;
+            }
             let start = ((y + dy) * self.info.stride + self.x_pixels) * bpp;
             let line = &mut self.buffer[start..start + width * bpp];
             for (dx, pixel) in line.chunks_exact_mut(bpp).enumerate() {
                 let lit = bits & (1 << (dx / self.scale_x)) != 0;
+                if !needs_erase && !lit {
+                    continue;
+                }
                 let rgb = if lit { self.color } else { [0; 3] };
                 for (byte, value) in pixel.iter_mut().zip(rgb) {
                     // SAFETY: each byte belongs to the exclusive framebuffer slice.
@@ -133,6 +183,13 @@ impl<'a> Screen<'a> {
                 }
             }
         }
+    }
+}
+
+fn clear_bytes(bytes: &mut [u8]) {
+    for byte in bytes {
+        // SAFETY: the bootloader grants exclusive access to this mapped framebuffer
+        unsafe { core::ptr::write_volatile(byte, 0) };
     }
 }
 
