@@ -1,11 +1,9 @@
-{ pkgs ? import <nixos> {} }:
+{ pkgs ? import <nixpkgs> {} }:
 
 pkgs.mkShell {
   packages = with pkgs; [
-    llvmPackages.bintools
     rustup
     qemu
     gnumake
-    nasm
   ];
 }

@@ -1,0 +1,120 @@
+use serde_json::{json, Value};
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+pub(super) struct Machine {
+    process: Child,
+    replies: Receiver<Value>,
+    files: TempDir,
+}
+
+impl Machine {
+    pub(super) fn boot() -> Self {
+        let files = tempfile::tempdir().unwrap();
+        let mut process = Command::new("qemu-system-x86_64")
+            .current_dir(files.path())
+            .args(["-display", "none", "-vga", "std", "-nic", "none"])
+            .args(["-no-reboot", "-snapshot", "-serial", "file:serial.log"])
+            .args(["-drive", concat!("format=raw,file=", env!("BIOS_PATH"))])
+            .args(["-qmp", "stdio"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("QEMU is required for boot tests");
+
+        let output = BufReader::new(process.stdout.take().unwrap());
+        let (sender, replies) = mpsc::channel();
+        let mut machine = Self {
+            process,
+            replies,
+            files,
+        };
+        thread::spawn(move || {
+            for line in output.lines() {
+                let message = serde_json::from_str(&line.unwrap()).unwrap();
+                if sender.send(message).is_err() {
+                    break;
+                }
+            }
+        });
+        assert!(machine.reply()["QMP"].is_object());
+        machine.command("qmp_capabilities", json!({}));
+        machine
+    }
+
+    fn reply(&self) -> Value {
+        let deadline = Instant::now() + TIMEOUT;
+        loop {
+            let message = self
+                .replies
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("QEMU stopped responding");
+            if message.get("event").is_none() {
+                return message;
+            }
+        }
+    }
+
+    pub(super) fn command(&mut self, name: &str, arguments: Value) -> Value {
+        let request = json!({"execute": name, "arguments": arguments});
+        writeln!(self.process.stdin.as_mut().unwrap(), "{request}").unwrap();
+        let mut reply = self.reply();
+        assert!(reply.get("return").is_some(), "{request} failed: {reply}");
+        reply["return"].take()
+    }
+
+    pub(super) fn press(&mut self, key: &str) {
+        self.command("send-key", json!({"keys": [{"type":"qcode","data":key}]}));
+    }
+
+    pub(super) fn expect_frame(&mut self, expected: &[u8]) {
+        let path = self.files.path().join("frame.ppm");
+        let deadline = Instant::now() + TIMEOUT;
+        loop {
+            self.command("screendump", json!({"filename": path}));
+            let frame = fs::read(&path).unwrap();
+            if frame == expected {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "unexpected display, serial log: {}",
+                fs::read_to_string(self.files.path().join("serial.log")).unwrap()
+            );
+            thread::sleep(Duration::from_millis(30));
+        }
+    }
+
+    pub(super) fn expect_halt(&mut self, reason: &str) {
+        let deadline = Instant::now() + TIMEOUT;
+        loop {
+            let registers = self.command(
+                "human-monitor-command",
+                json!({"command-line":"info registers"}),
+            );
+            if registers.as_str().unwrap().contains("HLT=1") {
+                break;
+            }
+            assert!(Instant::now() < deadline, "CPU did not halt");
+            thread::sleep(Duration::from_millis(10));
+        }
+        let log = fs::read_to_string(self.files.path().join("serial.log")).unwrap();
+        let expected = format!("KXOS halted: {reason}");
+        assert!(log.lines().any(|line| line == expected), "{log}");
+    }
+}
+
+impl Drop for Machine {
+    fn drop(&mut self) {
+        // QEMU may have exited already after a guest reset
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}

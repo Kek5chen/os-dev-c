@@ -1,19 +1,20 @@
 [package]
 name = "os"
 version = "0.1.0"
+edition = "2021"
+default-run = "os"
 
 [workspace]
 resolver = "2"
-members = [ "kernel" ]
-
-# [profile.dev]
-# panic = "abort"
-
-# [profile.release]
-# panic = "abort"
-# strip = true
-# opt-level = 0
+members = ["kernel"]
+default-members = [".", "kernel"]
 
 [build-dependencies]
-bootloader = "0.11.10"
-osdev-kernel = { path = "kernel", artifact = "bin", target = "x86_64-unknown-none" }
+bootloader = { version = "=0.11.10", default-features = false, features = ["bios"] }
+osdev-kernel = { path = "kernel", artifact = "bin", target = "x86_64-unknown-none", features = ["bare-metal"] }
+
+[dev-dependencies]
+bootloader_api = "=0.11.10"
+osdev-kernel = { path = "kernel" }
+serde_json = "1"
+tempfile = "3"

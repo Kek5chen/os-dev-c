@@ -1,48 +1,35 @@
-OUTDIR := build
-BOOTLOADER_DIR := boot
-KERNEL_DIR := kernel
-TARGET_NAME := "x86_64-unknown-none"
-#KERNEL_BUILD_OUT := target/$(TARGET_NAME)/release/kernel
+KERNEL_ARGS := -p osdev-kernel --features bare-metal --target x86_64-unknown-none
 
-NAME := osdev.bin
+.PHONY: all kern run debug nix-run test boot-test check clean
 
-all: $(NAME)
-
-$(NAME): kern
-	# @cat $(OUTDIR)/boot.bin $(OUTDIR)/kernel.bin > $(OUTDIR)/os.bin
-	# ld -T linker.ld -o $(OUTDIR)/os.elf $(OUTDIR)/boot.o $(OUTDIR)/kernel.elf
-	# @objcopy -O binary $(OUTDIR)/os.elf $(OUTDIR)/os.bin
-
-
-
-
-bootloader:
-	@mkdir -p $(OUTDIR)
-	nasm -f elf64 $(BOOTLOADER_DIR)/boot.asm -o $(OUTDIR)/boot.o
-	@echo "Compiled boot.asm"
-	@echo "Bootloader compiled successfully!"
+all:
+	@mkdir -p build
+	@image=$$(cargo run --locked --release -- --image) && cp "$$image" build/os.bin
 
 kern:
-	@mkdir -p $(OUTDIR)
-	@cargo build -Z build-std=core --release --target x86_64-unknown-none
-	@echo "Kernel compiled successfully"
-	#@rm -f $(OUTDIR)/kernel.elf
-	#@mv $(KERNEL_BUILD_OUT) $(OUTDIR)/kernel.elf
+	cargo build --locked --release $(KERNEL_ARGS)
 
-run: kern
-	qemu-system-x86_64 -drive file=$(OUTDIR)/os.bin,format=raw
+run:
+	cargo run --locked --release
 
-nix-run: $(NAME)
+debug:
+	cargo run --locked -- -s -S
+
+nix-run:
 	nix-shell --run "make run"
 
+test:
+	cargo test --locked --workspace
 
+boot-test:
+	cargo test --locked -p os --test boot -- --include-ignored
+
+check:
+	cargo test --locked --workspace -- --include-ignored
+	cargo fmt --all --check
+	cargo clippy --locked --workspace --all-targets -- -D warnings
+	cargo clippy --locked $(KERNEL_ARGS) -- -D warnings
 
 clean:
-	rm -rf target
-	rm -rf $(KERNEL_DIR)/target
-	rm -rf build
-
-
-
-PHONY: bootloader kernel
-NONPARELLEL: clean all
+	cargo clean
+	$(RM) build/os.bin

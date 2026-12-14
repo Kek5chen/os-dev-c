@@ -1,4 +1,41 @@
-# OS Dev (C)
-A from-scratch operating system to test out some things I wanted to try. Pretty barebones and unusable.
+# KXOS
 
-Kinda planning to rewrite this in Rust.
+KXOS is a small x86-64 operating system written in Rust. It boots via BIOS,
+installs its interrupt descriptor table (IDT) and draws an 80 by 25 text grid
+on the framebuffer.
+
+## Run
+
+With Nix and a `nixpkgs` channel, run `make nix-run`. With rustup and
+`qemu-system-x86_64` on your PATH, run `cargo run --release` from the repository root.
+Rustup reads the pinned nightly, components and target from `rust-toolchain.toml`.
+The first build downloads and compiles the BIOS bootloader stages.
+
+Press a key to see its PS/2 scan code, unshifted US ASCII value and character.
+The keyboard uses polling and ignores key releases. Single-byte codes are decimal.
+Extended codes include the prefix in hexadecimal. For example, slash displays
+`53` and keypad divide displays `0xE035`.
+
+Press **a** to arm the interrupt test, then **b** to issue `int 0`.
+The divide error handler prints a kernel panic and halts the CPU. Reset QEMU
+to start again. Before the test is armed, **b** behaves like any other letter.
+
+To see panic diagnostics even when the framebuffer cannot be used, run
+`cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
+halt reason to the bootloader's COM1 port.
+
+## Build and test
+
+- `make` writes the bootable raw disk image to `build/os.bin`.
+- `make kern` builds just the kernel ELF for `x86_64-unknown-none`.
+- `make debug` starts QEMU paused with its GDB server on port 1234.
+- `make test` runs the host tests.
+- `make boot-test` boots the BIOS image in headless QEMU and checks the
+  keyboard, interrupt handling, screen contents, serial output and CPU halt.
+- `nix-shell --run 'make check'` runs both test suites, formatting checks and
+  Clippy for the host and bare-metal kernel.
+
+The root crate packages the kernel with the Rust `bootloader` crate and runs
+QEMU. The [kernel entry point](kernel/src/main.rs) connects the hardware to
+the [demo](kernel/src/demo.rs). The original C sources in
+[kernel/oldsrc](kernel/oldsrc) are kept for reference.
