@@ -20,6 +20,6 @@ pub(super) fn tick() {
     TICKS.fetch_add(1, Ordering::Relaxed);
 }
 
-pub(super) fn uptime() -> Uptime {
-    Uptime::from_ticks(TICKS.load(Ordering::Relaxed))
+pub(super) fn ticks() -> u64 {
+    TICKS.load(Ordering::Relaxed)
 }

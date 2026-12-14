@@ -98,6 +98,21 @@ impl Machine {
         elapsed
     }
 
+    pub(super) fn expect_counter(&mut self, row: usize, minimum: u64) -> u64 {
+        let mut count = 0;
+        self.wait_for_display("interrupt count", |frame| {
+            count = 0;
+            for column in 24..44 {
+                let Some(digit) = read_digit(frame, column, row) else {
+                    break;
+                };
+                count = count * 10 + digit;
+            }
+            count >= minimum
+        });
+        count
+    }
+
     fn wait_for_display(&mut self, expected: &str, mut matches: impl FnMut(&[u8]) -> bool) {
         let path = self.files.path().join("frame.ppm");
         let deadline = Instant::now() + TIMEOUT;
@@ -226,12 +241,14 @@ fn glyph_matches(frame: &[u8], column: usize, row: usize, byte: u8) -> bool {
         })
 }
 
+fn read_digit(frame: &[u8], column: usize, row: usize) -> Option<u64> {
+    (0..=9)
+        .find(|n| glyph_matches(frame, column, row, b'0' + n))
+        .map(u64::from)
+}
+
 fn read_clock(frame: &[u8], column: usize, row: usize) -> Option<u64> {
-    let digit = |offset: usize| {
-        (0..=9)
-            .find(|n| glyph_matches(frame, column + offset, row, b'0' + n))
-            .map(u64::from)
-    };
+    let digit = |offset: usize| read_digit(frame, column + offset, row);
     let pair = |i| Some(digit(i)? * 10 + digit(i + 1)?);
     if ![2, 5]
         .into_iter()

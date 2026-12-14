@@ -1,6 +1,20 @@
 use crate::screen::Screen;
 use bootloader_api::info::{MemoryRegion, MemoryRegionKind};
 
+/// Interrupts acknowledged since the kernel installed its interrupt table.
+#[derive(Clone, Copy, Default)]
+pub struct InterruptCounts {
+    pub timer: u64,
+    pub keyboard: u64,
+}
+
+impl InterruptCounts {
+    pub(crate) fn draw(self, screen: &mut Screen<'_>) {
+        screen.print(24, 20, format_args!("{}", self.timer));
+        screen.print(24, 21, format_args!("{}", self.keyboard));
+    }
+}
+
 /// Hardware and memory information supplied at startup.
 pub struct SystemInfo<'a> {
     pub processor: Option<&'a str>,
@@ -89,6 +103,8 @@ impl SystemInfo<'_> {
             ),
         );
         screen.print(8, 19, format_args!("Uptime"));
+        screen.print(8, 20, format_args!("Timer IRQs"));
+        screen.print(8, 21, format_args!("Keyboard IRQs"));
     }
 }
 

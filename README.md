@@ -23,8 +23,9 @@ The divide error handler prints a kernel panic and halts the CPU. Reset QEMU
 to start again. Before the test is armed, **b** behaves like any other letter.
 
 Press **F2** for processor, boot memory and framebuffer details. The uptime
-readout counts elapsed seconds from the programmable interval timer. **F1** returns
-to the keyboard readout and disarms the test.
+readout and hardware interrupt counts refresh once a second. Keyboard IRQs
+include releases and extended scan bytes, so their count can exceed the
+number of keys pressed. **F1** returns to the keyboard and disarms the test.
 
 Press **F3** to open the console. Tab completes a command name. Press Tab
 again to cycle through matches. Type `help` for commands, `cpu`, `mem` or

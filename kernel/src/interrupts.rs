@@ -1,6 +1,9 @@
 use super::{ps2, segments, serial, timer};
-use core::arch::asm;
-use osdev_kernel::Uptime;
+use core::{
+    arch::asm,
+    sync::atomic::{AtomicU64, Ordering},
+};
+use osdev_kernel::{InterruptCounts, Uptime};
 use pic8259::ChainedPics;
 use spin::{Mutex, Once};
 use x86_64::{
@@ -13,6 +16,8 @@ const TIMER_IRQ: u8 = 0;
 const TIMER_VECTOR: u8 = PIC_BASE + TIMER_IRQ;
 const KEYBOARD_IRQ: u8 = 1;
 const KEYBOARD_VECTOR: u8 = PIC_BASE + KEYBOARD_IRQ;
+
+static KEYBOARD_INTERRUPTS: AtomicU64 = AtomicU64::new(0);
 
 // SAFETY: the two PIC ranges start immediately after the CPU exception vectors
 static PICS: Mutex<ChainedPics> = Mutex::new(unsafe { ChainedPics::new_contiguous(PIC_BASE) });
@@ -54,20 +59,26 @@ pub(super) enum Event {
     Second(Uptime),
 }
 
-pub(super) fn wait(last: Uptime) -> Event {
+pub(super) fn wait(last: Uptime) -> (Event, InterruptCounts) {
     loop {
         interrupts::disable();
-        let now = timer::uptime();
-        if now != last {
-            interrupts::enable();
-            return Event::Second(now);
-        }
-        if let Some(byte) = ps2::read() {
-            interrupts::enable();
-            return Event::Key(byte);
-        }
-        // no IRQ can slip between checking both sources and halting
-        interrupts::enable_and_hlt();
+        let ticks = timer::ticks();
+        let now = Uptime::from_ticks(ticks);
+        let event = if now != last {
+            Event::Second(now)
+        } else if let Some(byte) = ps2::read() {
+            Event::Key(byte)
+        } else {
+            // no IRQ can slip between checking both sources and halting
+            interrupts::enable_and_hlt();
+            continue;
+        };
+        let counts = InterruptCounts {
+            timer: ticks,
+            keyboard: KEYBOARD_INTERRUPTS.load(Ordering::Relaxed),
+        };
+        interrupts::enable();
+        return (event, counts);
     }
 }
 
@@ -78,6 +89,7 @@ extern "x86-interrupt" fn timer_interrupt(_frame: InterruptStackFrame) {
 }
 
 extern "x86-interrupt" fn keyboard(_frame: InterruptStackFrame) {
+    KEYBOARD_INTERRUPTS.fetch_add(1, Ordering::Relaxed);
     // SAFETY: IRQ1 is in service and the interrupted code never holds the PIC lock
     unsafe { PICS.lock().notify_end_of_interrupt(KEYBOARD_VECTOR) };
 }

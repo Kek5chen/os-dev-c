@@ -38,7 +38,9 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     monitor.connect_pci(pci::read_config);
 
     loop {
-        match interrupts::wait(monitor.uptime()) {
+        let (event, counts) = interrupts::wait(monitor.uptime());
+        monitor.record_interrupts(counts);
+        match event {
             Event::Second(now) => monitor.update_time(&mut screen.lock(), now),
             Event::Key(byte) => {
                 let Some(key) = monitor.decode(byte) else {

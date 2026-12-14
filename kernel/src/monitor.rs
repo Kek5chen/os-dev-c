@@ -2,7 +2,7 @@ use crate::{
     console::{Console, Environment},
     demo::Demo,
     memory_map::MemoryMap,
-    KeyPress, Keyboard, Screen, SystemInfo, Uptime,
+    InterruptCounts, KeyPress, Keyboard, Screen, SystemInfo, Uptime,
 };
 
 const F1: u32 = 0x3b;
@@ -31,6 +31,7 @@ pub struct Monitor<'a> {
     console: Console,
     keyboard: Keyboard,
     uptime: Uptime,
+    counts: InterruptCounts,
     pci: Option<fn(u32) -> u32>,
 }
 
@@ -45,6 +46,7 @@ impl<'a> Monitor<'a> {
             console: Console::default(),
             keyboard: Keyboard::default(),
             uptime: Uptime::default(),
+            counts: InterruptCounts::default(),
             pci: None,
         }
     }
@@ -52,6 +54,11 @@ impl<'a> Monitor<'a> {
     /// Supplies a reader for PCI configuration mechanism 1 addresses.
     pub fn connect_pci(&mut self, read: fn(u32) -> u32) {
         self.pci = Some(read);
+    }
+
+    /// Records a snapshot for the next system view refresh.
+    pub fn record_interrupts(&mut self, counts: InterruptCounts) {
+        self.counts = counts;
     }
 
     /// Returns the last elapsed second delivered to the monitor.
@@ -63,8 +70,13 @@ impl<'a> Monitor<'a> {
     pub fn update_time(&mut self, screen: &mut Screen<'_>, now: Uptime) {
         self.uptime = now;
         if matches!(self.view, View::System) {
-            now.draw(screen);
+            self.draw_counters(screen);
         }
+    }
+
+    fn draw_counters(&self, screen: &mut Screen<'_>) {
+        self.uptime.draw(screen);
+        self.counts.draw(screen);
     }
 
     /// Keeps modifier state across views and applies it to console text only.
@@ -81,7 +93,7 @@ impl<'a> Monitor<'a> {
             F1 => self.view = View::Keyboard(Demo::start(screen)),
             F2 => {
                 self.system.draw(screen);
-                self.uptime.draw(screen);
+                self.draw_counters(screen);
                 self.view = View::System;
             }
             F3 => {
