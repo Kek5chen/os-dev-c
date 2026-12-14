@@ -8,9 +8,11 @@ use pc_keyboard::{
 pub struct Keyboard {
     decoder: ScancodeSet1,
     prefix: u16,
+    modifiers: Modifiers,
+    caps_held: bool,
 }
 
-/// A key press and its unshifted US ASCII value.
+/// A key press and its US ASCII value.
 #[derive(Debug, PartialEq, Eq)]
 pub struct KeyPress {
     /// Scan bytes in wire order, most significant byte first.
@@ -20,16 +22,32 @@ pub struct KeyPress {
 }
 
 impl Keyboard {
-    /// Consumes one byte. Prefixes and key releases produce no press.
+    /// Decodes an unshifted press. Prefixes and releases produce no press.
     pub fn feed(&mut self, byte: u8) -> Option<KeyPress> {
+        let (scancode, code) = self.scan(byte)?;
+        Some(KeyPress::new(scancode, code, &Modifiers::default()))
+    }
+
+    pub(crate) fn feed_text(&mut self, byte: u8) -> Option<KeyPress> {
+        let (scancode, code) = self.scan(byte)?;
+        Some(KeyPress::new(scancode, code, &self.modifiers))
+    }
+
+    fn scan(&mut self, byte: u8) -> Option<(u32, KeyCode)> {
         let prefix = core::mem::take(&mut self.prefix);
         let code = match self.decoder.advance_state(byte) {
             Ok(None) => {
                 self.prefix = u16::from(byte);
                 return None;
             }
-            Ok(Some(event)) if event.state == KeyState::Up => return None,
-            Ok(Some(event)) => event.code,
+            Ok(Some(event)) => {
+                let down = event.state != KeyState::Up;
+                self.update_modifiers(event.code, down);
+                if !down {
+                    return None;
+                }
+                event.code
+            }
             Err(_) if (1..=0x7f).contains(&byte) => KeyCode::Unknown,
             Err(_) => return None,
         };
@@ -49,12 +67,31 @@ impl Keyboard {
         } else {
             (u32::from(prefix) << 8) | u32::from(byte)
         };
-        let keycode = match Us104Key.map_keycode(code, &Modifiers::default(), HandleControl::Ignore)
-        {
+        Some((scancode, code))
+    }
+
+    fn update_modifiers(&mut self, code: KeyCode, down: bool) {
+        match code {
+            KeyCode::LShift => self.modifiers.lshift = down,
+            KeyCode::RShift => self.modifiers.rshift = down,
+            KeyCode::CapsLock => {
+                if down && !self.caps_held {
+                    self.modifiers.capslock = !self.modifiers.capslock;
+                }
+                self.caps_held = down;
+            }
+            _ => {}
+        }
+    }
+}
+
+impl KeyPress {
+    fn new(scancode: u32, code: KeyCode, modifiers: &Modifiers) -> Self {
+        let keycode = match Us104Key.map_keycode(code, modifiers, HandleControl::Ignore) {
             DecodedKey::Unicode(c) if c.is_ascii() => c as u8,
             _ => 0,
         };
-        Some(KeyPress { scancode, keycode })
+        Self { scancode, keycode }
     }
 }
 
@@ -143,5 +180,38 @@ mod tests {
         assert_eq!(presses.next().unwrap().scancode, 0xe11d45);
         assert_eq!(presses.next().unwrap().scancode, 0xe037);
         assert_eq!(presses.next(), None);
+    }
+
+    #[test]
+    fn both_shifts_and_caps_lock_affect_only_text() {
+        let mut keyboard = Keyboard::default();
+        keyboard.feed(0x2a);
+        assert_eq!(keyboard.feed(0x1e).unwrap().keycode, b'a');
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'A');
+        keyboard.feed_text(0x36);
+        keyboard.feed(0xaa);
+        assert_eq!(keyboard.feed_text(0x02).unwrap().keycode, b'!');
+        keyboard.feed_text(0xb6);
+        assert_eq!(keyboard.feed_text(0x02).unwrap().keycode, b'1');
+
+        for byte in [0x3a, 0x3a, 0xba] {
+            keyboard.feed_text(byte);
+        }
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'A');
+        assert_eq!(keyboard.feed_text(0x02).unwrap().keycode, b'1');
+        keyboard.feed_text(0x2a);
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'a');
+        keyboard.feed_text(0xaa);
+        keyboard.feed_text(0x3a);
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'a');
+    }
+
+    #[test]
+    fn print_screen_does_not_leave_shift_held() {
+        let mut keyboard = Keyboard::default();
+        for byte in [0xe0, 0x2a, 0xe0, 0x37] {
+            keyboard.feed_text(byte);
+        }
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'a');
     }
 }

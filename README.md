@@ -27,6 +27,7 @@ to the keyboard readout and disarms the test.
 Press **F3** to open the console. Type `help` for commands, `cpu`, `mem` or
 `video` for hardware details, `echo` to print text, or `clear` to clear the
 output. Backspace removes a character and Esc clears the current line.
+Both Shift keys and Caps Lock work in the console with the US layout.
 Switching views preserves the console output and unfinished input.
 
 To see panic diagnostics even when the framebuffer cannot be used, run

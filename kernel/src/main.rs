@@ -8,7 +8,7 @@ mod ps2;
 mod serial;
 
 use bootloader_api::BootInfo;
-use osdev_kernel::{Action, Keyboard, Monitor, Screen, SystemInfo};
+use osdev_kernel::{Action, Monitor, Screen, SystemInfo};
 use spin::{Mutex, Once};
 
 static SCREEN: Once<Mutex<Screen<'static>>> = Once::new();
@@ -23,7 +23,6 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     let screen = Screen::new(framebuffer.info(), framebuffer.buffer_mut())
         .unwrap_or_else(|error| panic::halt(error));
     let screen = SCREEN.call_once(|| Mutex::new(screen));
-    let mut keyboard = Keyboard::default();
     let processor = raw_cpuid::CpuId::new().get_processor_brand_string();
     let system = SystemInfo {
         processor: processor.as_ref().map(|name| name.as_str().trim()),
@@ -33,7 +32,7 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     let mut monitor = Monitor::start(&mut screen.lock(), system);
 
     loop {
-        let Some(key) = keyboard.feed(ps2::read()) else {
+        let Some(key) = monitor.decode(ps2::read()) else {
             continue;
         };
         let action = monitor.press(&mut screen.lock(), key);

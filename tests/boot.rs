@@ -114,4 +114,14 @@ fn console_keeps_input_and_output_across_views() {
     machine.expect_text(3, 5, "ab");
     machine.press("esc");
     machine.expect_text(3, 21, "kxos> _ ");
+    machine.command(
+        "send-key",
+        json!({"keys": [
+            {"type":"qcode","data":"shift"}, {"type":"qcode","data":"1"}
+        ]}),
+    );
+    machine.expect_text(3, 21, "kxos> !_");
+    machine.press("caps_lock");
+    machine.press("z");
+    machine.expect_text(3, 21, "kxos> !Z_");
 }

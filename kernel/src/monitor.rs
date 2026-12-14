@@ -1,4 +1,4 @@
-use crate::{console::Console, demo::Demo, KeyPress, Screen, SystemInfo};
+use crate::{console::Console, demo::Demo, KeyPress, Keyboard, Screen, SystemInfo};
 
 const F1: u32 = 0x3b;
 const F2: u32 = 0x3c;
@@ -22,6 +22,7 @@ pub struct Monitor<'a> {
     view: View,
     system: SystemInfo<'a>,
     console: Console,
+    keyboard: Keyboard,
 }
 
 impl<'a> Monitor<'a> {
@@ -33,6 +34,15 @@ impl<'a> Monitor<'a> {
             view,
             system,
             console: Console::default(),
+            keyboard: Keyboard::default(),
+        }
+    }
+
+    /// Keeps modifier state across views and applies it to console text only.
+    pub fn decode(&mut self, byte: u8) -> Option<KeyPress> {
+        match self.view {
+            View::Console => self.keyboard.feed_text(byte),
+            _ => self.keyboard.feed(byte),
         }
     }
 
