@@ -80,27 +80,25 @@ impl Machine {
 
     pub(super) fn expect_text(&mut self, column: usize, row: usize, text: &str) {
         self.wait_for_display(text, |frame| {
-            let Some(rgb) = frame.strip_prefix(b"P6\n1280 720\n255\n") else {
-                return false;
-            };
-            text.bytes().enumerate().all(|(index, byte)| {
-                let x = (column + index) * 16;
-                let y = 60 + row * 24;
-                font8x8::legacy::BASIC_LEGACY[usize::from(byte)]
-                    .iter()
-                    .enumerate()
-                    .all(|(dy, bits)| {
-                        (0..8).all(|dx| {
-                            let offset = ((y + dy * 3) * 1280 + x + dx * 2) * 3;
-                            let lit = rgb[offset..offset + 3] != [0; 3];
-                            lit == (bits & (1 << dx) != 0)
-                        })
-                    })
-            })
+            text.bytes()
+                .enumerate()
+                .all(|(index, byte)| glyph_matches(frame, column + index, row, byte))
         });
     }
 
-    fn wait_for_display(&mut self, expected: &str, matches: impl Fn(&[u8]) -> bool) {
+    pub(super) fn expect_uptime(&mut self, column: usize, row: usize, minimum: u64) -> u64 {
+        let mut elapsed = 0;
+        self.wait_for_display("uptime", |frame| {
+            let Some(seconds) = read_clock(frame, column, row) else {
+                return false;
+            };
+            elapsed = seconds;
+            elapsed >= minimum
+        });
+        elapsed
+    }
+
+    fn wait_for_display(&mut self, expected: &str, mut matches: impl FnMut(&[u8]) -> bool) {
         let path = self.files.path().join("frame.ppm");
         let deadline = Instant::now() + TIMEOUT;
         loop {
@@ -154,4 +152,43 @@ impl Drop for Machine {
         let _ = self.process.kill();
         let _ = self.process.wait();
     }
+}
+
+fn glyph_matches(frame: &[u8], column: usize, row: usize, byte: u8) -> bool {
+    let Some(rgb) = frame.strip_prefix(b"P6\n1280 720\n255\n") else {
+        return false;
+    };
+    let x = column * 16;
+    let y = 60 + row * 24;
+    font8x8::legacy::BASIC_LEGACY[usize::from(byte)]
+        .iter()
+        .enumerate()
+        .all(|(dy, bits)| {
+            (0..8).all(|dx| {
+                let offset = ((y + dy * 3) * 1280 + x + dx * 2) * 3;
+                let lit = rgb[offset..offset + 3] != [0; 3];
+                lit == (bits & (1 << dx) != 0)
+            })
+        })
+}
+
+fn read_clock(frame: &[u8], column: usize, row: usize) -> Option<u64> {
+    let digit = |offset: usize| {
+        (0..=9)
+            .find(|n| glyph_matches(frame, column + offset, row, b'0' + n))
+            .map(u64::from)
+    };
+    let pair = |i| Some(digit(i)? * 10 + digit(i + 1)?);
+    if ![2, 5]
+        .into_iter()
+        .all(|i| glyph_matches(frame, column + i, row, b':'))
+    {
+        return None;
+    }
+    let minutes = pair(3)?;
+    let seconds = pair(6)?;
+    if minutes >= 60 || seconds >= 60 {
+        return None;
+    }
+    Some(pair(0)? * 3600 + minutes * 60 + seconds)
 }

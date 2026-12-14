@@ -1,5 +1,5 @@
 use super::{LEFT, PROMPT, WIDTH};
-use crate::{Screen, SystemInfo};
+use crate::{Screen, SystemInfo, Uptime};
 use arrayvec::{ArrayString, ArrayVec};
 use bootloader_api::info::FrameBufferInfo;
 use core::fmt::{self, Write};
@@ -23,6 +23,7 @@ impl Transcript {
         input: &str,
         system: &SystemInfo<'_>,
         display: FrameBufferInfo,
+        uptime: Uptime,
     ) {
         let input = input.trim();
         self.new_line().command = true;
@@ -39,6 +40,7 @@ impl Transcript {
                 self.line(format_args!(
                     "clear  Clear the console    help   Show commands"
                 ));
+                self.line(format_args!("uptime Elapsed kernel time"));
             }
             ("clear", "") => self.lines.clear(),
             ("echo", text) => self.line(format_args!("{text}")),
@@ -46,6 +48,7 @@ impl Transcript {
                 "{}",
                 system.processor.unwrap_or("No CPU brand string")
             )),
+            ("uptime", "") => self.line(format_args!("{uptime}")),
             ("mem", "") => {
                 let memory = system.usable_memory();
                 self.line(format_args!(
@@ -61,7 +64,7 @@ impl Transcript {
                 display.pixel_format,
                 display.bytes_per_pixel * 8
             )),
-            ("help" | "clear" | "cpu" | "mem" | "video", _) => {
+            ("help" | "clear" | "cpu" | "mem" | "video" | "uptime", _) => {
                 self.line(format_args!("{command} takes no arguments"))
             }
             _ => self.line(format_args!("Unknown command. Type help to list commands.")),
@@ -144,7 +147,7 @@ mod tests {
             bytes_per_pixel: 3,
             pixel_format: PixelFormat::Bgr,
         };
-        output.execute(command, &system, display);
+        output.execute(command, &system, display, Uptime::from_ticks(21));
     }
 
     #[test]
@@ -153,6 +156,8 @@ mod tests {
         run(&mut output, "cpu");
         run(&mut output, "mem");
         run(&mut output, "video");
+        run(&mut output, "uptime");
+        assert_eq!(output.lines[7].text.as_str(), "00:00:01");
         assert_eq!(output.lines[1].text.as_str(), "Test CPU");
         assert_eq!(
             output.lines[3].text.as_str(),

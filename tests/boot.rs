@@ -153,3 +153,22 @@ fn console_edits_and_recalls_commands() {
     }
     machine.expect_text(3, 21, "kxos> abc_   ");
 }
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn timer_advances_during_idle_and_across_views() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    machine.press("f2");
+    machine.expect_text(8, 19, "Uptime");
+    let start = machine.expect_uptime(24, 19, 0);
+    machine.expect_sleep(true);
+    let next = machine.expect_uptime(24, 19, start + 1);
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> _");
+    for key in ["u", "p", "t", "i", "m", "e", "ret"] {
+        machine.press(key);
+    }
+    machine.expect_uptime(3, 5, next);
+    machine.expect_sleep(true);
+}

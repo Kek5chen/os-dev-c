@@ -88,6 +88,7 @@ impl SystemInfo<'_> {
                 display.stride * display.bytes_per_pixel
             ),
         );
+        screen.print(8, 19, format_args!("Uptime"));
     }
 }
 

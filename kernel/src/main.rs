@@ -6,8 +6,10 @@ mod interrupts;
 mod panic;
 mod ps2;
 mod serial;
+mod timer;
 
 use bootloader_api::BootInfo;
+use interrupts::Event;
 use osdev_kernel::{Action, Monitor, Screen, SystemInfo};
 use spin::{Mutex, Once};
 
@@ -32,12 +34,17 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     let mut monitor = Monitor::start(&mut screen.lock(), system);
 
     loop {
-        let Some(key) = monitor.decode(ps2::read()) else {
-            continue;
-        };
-        let action = monitor.press(&mut screen.lock(), key);
-        if action == Action::TriggerInterrupt {
-            interrupts::trigger();
+        match interrupts::wait(monitor.uptime()) {
+            Event::Second(now) => monitor.update_time(&mut screen.lock(), now),
+            Event::Key(byte) => {
+                let Some(key) = monitor.decode(byte) else {
+                    continue;
+                };
+                let action = monitor.press(&mut screen.lock(), key);
+                if action == Action::TriggerInterrupt {
+                    interrupts::trigger();
+                }
+            }
         }
     }
 }

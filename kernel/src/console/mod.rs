@@ -3,7 +3,7 @@ mod transcript;
 
 use crate::{
     screen::{CYAN, GREEN},
-    KeyPress, Screen, SystemInfo,
+    KeyPress, Screen, SystemInfo, Uptime,
 };
 use editor::Editor;
 use transcript::Transcript;
@@ -36,13 +36,14 @@ impl Console {
         screen: &mut Screen<'_>,
         key: KeyPress,
         system: &SystemInfo<'_>,
+        uptime: Uptime,
     ) {
         let previous_len = self.editor.text().len();
         let start = if key.keycode == b'\n' {
             let input = self.editor.text().trim();
             if !input.is_empty() {
                 let previous_rows = self.transcript.len();
-                self.transcript.execute(input, system, screen.info);
+                self.transcript.execute(input, system, screen.info, uptime);
                 self.transcript.draw(screen, previous_rows);
             }
             self.editor.submit();

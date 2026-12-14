@@ -12,7 +12,7 @@ Rustup reads the pinned nightly, components and target from `rust-toolchain.toml
 The first build downloads and compiles the BIOS bootloader stages.
 
 Press a key to see its PS/2 scan code, unshifted US ASCII value and character.
-The CPU sleeps between keyboard interrupts. The readout ignores key releases.
+The CPU sleeps between keyboard and timer interrupts. The readout ignores key releases.
 Single-byte codes are decimal.
 Extended codes include the prefix in hexadecimal. For example, slash displays
 `53` and keypad divide displays `0xE035`.
@@ -21,14 +21,15 @@ Press **a** to arm the interrupt test, then **b** to issue `int 0`.
 The divide error handler prints a kernel panic and halts the CPU. Reset QEMU
 to start again. Before the test is armed, **b** behaves like any other letter.
 
-Press **F2** for processor, boot memory and framebuffer details. **F1** returns
+Press **F2** for processor, boot memory and framebuffer details. The uptime
+readout counts elapsed seconds from the programmable interval timer. **F1** returns
 to the keyboard readout and disarms the test.
 
 Press **F3** to open the console. Type `help` for commands, `cpu`, `mem` or
-`video` for hardware details, `echo` to print text, or `clear` to clear the
-output. Use Left, Right, Home and End to move, Backspace and Delete to edit,
-and Esc to clear the line. Up and Down browse the last 16 commands. Moving
-past the newest entry restores your draft and cursor.
+`video` for hardware details, `uptime` for elapsed kernel time, `echo` to print text,
+or `clear` to clear the output. Use Left, Right, Home and End to move, Backspace
+and Delete to edit, and Esc to clear the line. Up and Down browse the last 16
+commands. Moving past the newest entry restores your draft and cursor.
 Both Shift keys and Caps Lock work in the console with the US layout.
 Switching views preserves the console output and unfinished input.
 

@@ -1,5 +1,6 @@
 use crate::{
     console::Console, demo::Demo, memory_map::MemoryMap, KeyPress, Keyboard, Screen, SystemInfo,
+    Uptime,
 };
 
 const F1: u32 = 0x3b;
@@ -27,6 +28,7 @@ pub struct Monitor<'a> {
     system: SystemInfo<'a>,
     console: Console,
     keyboard: Keyboard,
+    uptime: Uptime,
 }
 
 impl<'a> Monitor<'a> {
@@ -39,6 +41,20 @@ impl<'a> Monitor<'a> {
             system,
             console: Console::default(),
             keyboard: Keyboard::default(),
+            uptime: Uptime::default(),
+        }
+    }
+
+    /// Returns the last elapsed second delivered to the monitor.
+    pub fn uptime(&self) -> Uptime {
+        self.uptime
+    }
+
+    /// Refreshes the time without repainting the rest of the system view.
+    pub fn update_time(&mut self, screen: &mut Screen<'_>, now: Uptime) {
+        self.uptime = now;
+        if matches!(self.view, View::System) {
+            now.draw(screen);
         }
     }
 
@@ -56,6 +72,7 @@ impl<'a> Monitor<'a> {
             F1 => self.view = View::Keyboard(Demo::start(screen)),
             F2 => {
                 self.system.draw(screen);
+                self.uptime.draw(screen);
                 self.view = View::System;
             }
             F3 => {
@@ -67,7 +84,7 @@ impl<'a> Monitor<'a> {
                 match &mut self.view {
                     View::Keyboard(demo) => return demo.press(screen, key),
                     View::System => {}
-                    View::Console => self.console.press(screen, key, &self.system),
+                    View::Console => self.console.press(screen, key, &self.system, self.uptime),
                     View::MemoryMap(map) => map.press(screen, key.scancode),
                 }
                 return Action::Continue;

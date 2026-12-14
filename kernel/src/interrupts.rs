@@ -1,4 +1,6 @@
+use super::{ps2, timer};
 use core::arch::asm;
+use osdev_kernel::Uptime;
 use pic8259::ChainedPics;
 use spin::{Mutex, Once};
 use x86_64::{
@@ -7,6 +9,8 @@ use x86_64::{
 };
 
 const PIC_BASE: u8 = 32;
+const TIMER_IRQ: u8 = 0;
+const TIMER_VECTOR: u8 = PIC_BASE + TIMER_IRQ;
 const KEYBOARD_IRQ: u8 = 1;
 const KEYBOARD_VECTOR: u8 = PIC_BASE + KEYBOARD_IRQ;
 
@@ -20,17 +24,50 @@ pub(super) fn install() {
     IDT.call_once(|| {
         let mut table = InterruptDescriptorTable::new();
         x86_64::set_general_handler!(&mut table, handle_interrupt);
+        table[TIMER_VECTOR].set_handler_fn(timer_interrupt);
         table[KEYBOARD_VECTOR].set_handler_fn(keyboard);
         table
     })
     .load();
 
-    let mut pics = PICS.lock();
-    // SAFETY: IRQs are disabled and the IDT contains a gate for each unmasked line
-    unsafe {
-        pics.initialize();
-        pics.write_masks(!(1 << KEYBOARD_IRQ), u8::MAX);
+    timer::start();
+    {
+        let mut pics = PICS.lock();
+        // SAFETY: IRQs are disabled and the IDT contains a gate for each unmasked line
+        unsafe {
+            pics.initialize();
+            pics.write_masks(!((1 << KEYBOARD_IRQ) | (1 << TIMER_IRQ)), u8::MAX);
+        }
     }
+    interrupts::enable();
+}
+
+pub(super) enum Event {
+    Key(u8),
+    Second(Uptime),
+}
+
+pub(super) fn wait(last: Uptime) -> Event {
+    loop {
+        interrupts::disable();
+        let now = timer::uptime();
+        if now != last {
+            interrupts::enable();
+            return Event::Second(now);
+        }
+        if let Some(byte) = ps2::read() {
+            interrupts::enable();
+            return Event::Key(byte);
+        }
+        // no IRQ can slip between checking both sources and halting
+        interrupts::enable_and_hlt();
+    }
+}
+
+extern "x86-interrupt" fn timer_interrupt(_frame: InterruptStackFrame) {
+    timer::tick();
+    // SAFETY: IRQ0 is in service and the interrupted code never holds the PIC lock
+    unsafe { PICS.lock().notify_end_of_interrupt(TIMER_VECTOR) };
 }
 
 extern "x86-interrupt" fn keyboard(_frame: InterruptStackFrame) {
