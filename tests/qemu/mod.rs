@@ -98,12 +98,12 @@ impl Machine {
         elapsed
     }
 
-    pub(super) fn expect_counter(&mut self, row: usize, minimum: u64) -> u64 {
+    pub(super) fn expect_counter(&mut self, column: usize, row: usize, minimum: u64) -> u64 {
         let mut count = 0;
         self.wait_for_display("interrupt count", |frame| {
             count = 0;
-            for column in 24..44 {
-                let Some(digit) = read_digit(frame, column, row) else {
+            for x in column..column + 20 {
+                let Some(digit) = read_digit(frame, x, row) else {
                     break;
                 };
                 count = count * 10 + digit;

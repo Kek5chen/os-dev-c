@@ -1,5 +1,5 @@
 use super::*;
-use crate::{SystemInfo, Uptime};
+use crate::{InterruptCounts, SystemInfo, Uptime};
 use bootloader_api::info::{FrameBufferInfo, PixelFormat};
 
 fn display_info() -> FrameBufferInfo {
@@ -26,6 +26,10 @@ fn run(output: &mut Transcript, command: &str) {
             system: &system,
             display,
             uptime: Uptime::from_ticks(21),
+            counts: InterruptCounts {
+                timer: 21,
+                keyboard: 37,
+            },
             pci: None,
         },
     );
@@ -38,6 +42,11 @@ fn commands_read_the_boot_environment() {
     run(&mut output, "mem");
     run(&mut output, "video");
     run(&mut output, "uptime");
+    run(&mut output, "irqs");
+    assert_eq!(
+        output.visible_line(9).unwrap().text.as_str(),
+        "Timer IRQs 21   Keyboard IRQs 37"
+    );
     assert_eq!(output.visible_line(7).unwrap().text.as_str(), "00:00:01");
     assert_eq!(output.visible_line(1).unwrap().text.as_str(), "Test CPU");
     assert_eq!(

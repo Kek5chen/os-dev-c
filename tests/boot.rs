@@ -177,19 +177,27 @@ fn timer_advances_during_idle_and_across_views() {
     let start = machine.expect_uptime(24, 19, 0);
     machine.expect_text(8, 20, "Timer IRQs");
     machine.expect_text(8, 21, "Keyboard IRQs");
-    let ticks = machine.expect_counter(20, 1);
+    let ticks = machine.expect_counter(24, 20, 1);
     machine.expect_sleep(true);
     let next = machine.expect_uptime(24, 19, start + 1);
-    machine.expect_counter(20, ticks + 1);
-    let keyboard = machine.expect_counter(21, 1);
+    machine.expect_counter(24, 20, ticks + 1);
+    let keyboard = machine.expect_counter(24, 21, 1);
     machine.press("x");
-    machine.expect_counter(21, keyboard + 1);
+    machine.expect_counter(24, 21, keyboard + 1);
     machine.press("f3");
     machine.expect_text(3, 21, "kxos> _");
     for key in ["u", "p", "t", "i", "m", "e", "ret"] {
         machine.press(key);
     }
     machine.expect_uptime(3, 5, next);
+    for key in ["i", "r", "q", "s", "ret"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 7, "Timer IRQs ");
+    let snapshot = machine.expect_counter(14, 7, ticks + 1);
+    let column = 14 + snapshot.to_string().len();
+    machine.expect_text(column, 7, "   Keyboard IRQs ");
+    machine.expect_counter(column + "   Keyboard IRQs ".len(), 7, keyboard + 1);
     machine.expect_sleep(true);
 }
 

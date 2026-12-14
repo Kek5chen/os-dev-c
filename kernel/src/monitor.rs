@@ -112,6 +112,7 @@ impl<'a> Monitor<'a> {
                             system: &self.system,
                             display: screen.info,
                             uptime: self.uptime,
+                            counts: self.counts,
                             pci: self.pci,
                         },
                     ),

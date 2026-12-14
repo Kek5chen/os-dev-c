@@ -8,6 +8,7 @@ pub(super) enum Command {
     Help,
     Uptime,
     Pci,
+    Irqs,
 }
 
 pub(super) const COMMANDS: &[(&str, Command, &str)] = &[
@@ -19,6 +20,7 @@ pub(super) const COMMANDS: &[(&str, Command, &str)] = &[
     ("help", Command::Help, "Show commands"),
     ("uptime", Command::Uptime, "Elapsed kernel time"),
     ("pci", Command::Pci, "List PCI devices"),
+    ("irqs", Command::Irqs, "Hardware interrupts"),
 ];
 
 #[derive(Default)]

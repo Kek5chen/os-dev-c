@@ -5,7 +5,7 @@ mod transcript;
 use crate::{
     keyboard::scan,
     screen::{CYAN, GREEN},
-    KeyPress, Screen, SystemInfo, Uptime,
+    InterruptCounts, KeyPress, Screen, SystemInfo, Uptime,
 };
 use bootloader_api::info::FrameBufferInfo;
 use editor::Editor;
@@ -22,6 +22,7 @@ pub(crate) struct Environment<'a> {
     pub(crate) system: &'a SystemInfo<'a>,
     pub(crate) display: FrameBufferInfo,
     pub(crate) uptime: Uptime,
+    pub(crate) counts: InterruptCounts,
     pub(crate) pci: Option<fn(u32) -> u32>,
 }
 
