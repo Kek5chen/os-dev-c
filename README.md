@@ -61,6 +61,24 @@ halt reason to the bootloader's COM1 port. CPU exceptions also report the
 vector, saved instruction and stack pointers, and flags. Page faults include
 the faulting linear address from CR2.
 
+## Boot from CD
+
+Use an x86-64 virtual machine with legacy BIOS firmware. Attach the ISO as
+a CD and boot from it. No hard drive is required.
+
+```sh
+qemu-system-x86_64 -m 256 -boot d -cdrom NUL-7-x86_64-bios.iso
+```
+
+Run `nix-shell --run 'make iso'` to build the ISO and its SHA-256 checksum in
+`build/`. Use `make iso-test` in the Nix shell to build and run the QEMU tests
+from the CD alone.
+
+The CD uses ISOLINUX and MEMDISK to boot the disk image from RAM. MEMDISK
+changes the global descriptor table during BIOS reads, so the ISO build
+reloads the bootloader's table before entering protected mode. This change
+applies only to a temporary copy of the bootloader. The kernel is unchanged.
+
 ## Build and test
 
 - `make` writes the bootable raw disk image to `build/os.bin`.

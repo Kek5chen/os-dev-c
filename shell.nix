@@ -5,5 +5,9 @@ pkgs.mkShell {
     rustup
     qemu
     gnumake
+    curl
+    libisoburn
+    perl
+    xz
   ];
 }

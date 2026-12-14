@@ -1,6 +1,7 @@
 KERNEL_ARGS := -p osdev-kernel --features bare-metal --target x86_64-unknown-none
+ISO := NUL-7-x86_64-bios.iso
 
-.PHONY: all kern run debug nix-run test boot-test check clean
+.PHONY: all kern run debug nix-run test boot-test iso iso-test check clean
 
 all:
 	@mkdir -p build
@@ -24,6 +25,13 @@ test:
 boot-test:
 	cargo test --locked -p os --test boot -- --include-ignored
 
+iso:
+	sh iso/build.sh $(ISO)
+	cd build && shasum -a 256 $(ISO) > $(ISO).sha256
+
+iso-test: iso
+	NUL7_TEST_ISO="$(CURDIR)/build/$(ISO)" $(MAKE) boot-test
+
 check:
 	cargo test --locked --workspace -- --include-ignored
 	cargo fmt --all --check
@@ -32,4 +40,4 @@ check:
 
 clean:
 	cargo clean
-	$(RM) build/os.bin
+	$(RM) build/os.bin build/$(ISO) build/$(ISO).sha256

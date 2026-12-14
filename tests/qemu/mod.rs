@@ -18,11 +18,16 @@ pub(super) struct Machine {
 impl Machine {
     pub(super) fn boot() -> Self {
         let files = tempfile::tempdir().unwrap();
-        let mut process = Command::new("qemu-system-x86_64")
+        let mut qemu = Command::new("qemu-system-x86_64");
+        if let Some(iso) = std::env::var_os("NUL7_TEST_ISO") {
+            qemu.args(["-boot", "order=d,strict=on", "-cdrom"]).arg(iso);
+        } else {
+            qemu.args(["-drive", concat!("format=raw,file=", env!("BIOS_PATH"))]);
+        }
+        let mut process = qemu
             .current_dir(files.path())
             .args(["-display", "none", "-vga", "std", "-nic", "none"])
             .args(["-no-reboot", "-snapshot", "-serial", "file:serial.log"])
-            .args(["-drive", concat!("format=raw,file=", env!("BIOS_PATH"))])
             .args(["-qmp", "stdio"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
