@@ -12,7 +12,7 @@ pub(super) enum Command {
 
 pub(super) const COMMANDS: &[(&str, Command, &str)] = &[
     ("cpu", Command::Cpu, "Processor name"),
-    ("mem", Command::Mem, "Usable RAM at boot"),
+    ("mem", Command::Mem, "RAM or region by hex address"),
     ("echo", Command::Echo, "Print text"),
     ("video", Command::Video, "Framebuffer details"),
     ("clear", Command::Clear, "Clear the console"),

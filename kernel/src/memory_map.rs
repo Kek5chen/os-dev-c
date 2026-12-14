@@ -4,6 +4,9 @@ use crate::{
     Screen,
 };
 use bootloader_api::info::{MemoryRegion, MemoryRegionKind};
+use core::fmt;
+
+pub(crate) const HEADER: &str = "     Start (hex)   End excl. (hex)                 Bytes  Type";
 
 const PAGE_SIZE: usize = 15;
 const TOP: usize = 5;
@@ -24,14 +27,7 @@ impl<'a> MemoryMap<'a> {
             return map;
         }
         screen.set_color(CYAN);
-        screen.print(
-            LEFT,
-            4,
-            format_args!(
-                "{:>16}  {:>16}  {:>20}  Type",
-                "Start (hex)", "End excl. (hex)", "Bytes"
-            ),
-        );
+        screen.print(LEFT, 4, format_args!("{HEADER}"));
         if regions.len() > PAGE_SIZE {
             screen.print(40, 21, format_args!("PgUp / PgDn   Home / End"));
         }
@@ -68,18 +64,7 @@ impl<'a> MemoryMap<'a> {
     fn draw_page(&self, screen: &mut Screen<'_>, previous_rows: usize) {
         let visible = self.visible();
         for (index, region) in visible.iter().enumerate() {
-            let row = TOP + index;
-            screen.print(
-                LEFT,
-                row,
-                format_args!(
-                    "{:>16X}  {:>16X}  {:>20}",
-                    region.start,
-                    region.end,
-                    region.end - region.start
-                ),
-            );
-            draw_kind(screen, row, region.kind);
+            screen.print(LEFT, TOP + index, format_args!("{}", RegionRow(region)));
         }
         for index in visible.len()..previous_rows {
             screen.print(LEFT, TOP + index, format_args!("{:76}", ""));
@@ -97,20 +82,25 @@ impl<'a> MemoryMap<'a> {
     }
 }
 
-fn draw_kind(screen: &mut Screen<'_>, row: usize, kind: MemoryRegionKind) {
-    const COLUMN: usize = 60;
-    match kind {
-        MemoryRegionKind::Usable => screen.print(COLUMN, row, format_args!("{:<15}", "Usable")),
-        MemoryRegionKind::Bootloader => {
-            screen.print(COLUMN, row, format_args!("{:<15}", "Bootloader"))
+pub(crate) struct RegionRow<'a>(pub(crate) &'a MemoryRegion);
+
+impl fmt::Display for RegionRow<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let region = self.0;
+        write!(
+            f,
+            "{:>16X}  {:>16X}  {:>20}  ",
+            region.start,
+            region.end,
+            region.end - region.start
+        )?;
+        match region.kind {
+            MemoryRegionKind::Usable => write!(f, "{:<15}", "Usable"),
+            MemoryRegionKind::Bootloader => write!(f, "{:<15}", "Bootloader"),
+            MemoryRegionKind::UnknownBios(tag) => write!(f, "BIOS {tag:<#10X}"),
+            MemoryRegionKind::UnknownUefi(tag) => write!(f, "UEFI {tag:<#10X}"),
+            _ => write!(f, "{:<15}", "Unknown"),
         }
-        MemoryRegionKind::UnknownBios(tag) => {
-            screen.print(COLUMN, row, format_args!("BIOS {tag:<#10X}"))
-        }
-        MemoryRegionKind::UnknownUefi(tag) => {
-            screen.print(COLUMN, row, format_args!("UEFI {tag:<#10X}"))
-        }
-        _ => screen.print(COLUMN, row, format_args!("{:<15}", "Unknown")),
     }
 }
 

@@ -1,3 +1,4 @@
+mod memory;
 mod pci;
 
 use super::{
@@ -56,14 +57,7 @@ impl Transcript {
                 system.processor.unwrap_or("No CPU brand string")
             )),
             (Command::Uptime, "") => self.line(format_args!("{uptime}")),
-            (Command::Mem, "") => {
-                let memory = system.usable_memory();
-                self.line(format_args!(
-                    "{} KiB usable, {} KiB in the largest region",
-                    memory.total_bytes / 1024,
-                    memory.largest_bytes / 1024
-                ));
-            }
+            (Command::Mem, address) => self.memory(system, address),
             (Command::Video, "") => self.line(format_args!(
                 "{} x {} pixels, {:?}, {} bits per pixel",
                 display.width,

@@ -45,6 +45,8 @@ reads configuration registers without changing device settings.
 Press **F4** for the physical memory map. Addresses are hexadecimal, end
 addresses are exclusive and sizes are in bytes. Use Page Up, Page Down, Home
 and End to browse long maps. Firmware entries retain their original type tags.
+In F3, `mem 0x100000` looks up the region containing that physical address.
+It only consults the boot map and does not dereference the address.
 
 To see panic diagnostics even when the framebuffer cannot be used, run
 `cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
