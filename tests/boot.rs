@@ -48,6 +48,7 @@ fn keyboard_and_armed_interrupt() {
     let mut machine = Machine::boot();
     let mut keys = Vec::new();
     machine.expect_frame(&frame(&keys, None));
+    machine.expect_sleep(true);
     for (name, scancode, keycode) in [
         ("b", 48, b'b'),
         ("y", 21, b'y'),
@@ -59,6 +60,7 @@ fn keyboard_and_armed_interrupt() {
         machine.press(name);
         keys.push((scancode, keycode));
         machine.expect_frame(&frame(&keys, None));
+        machine.expect_sleep(true);
     }
     machine.press("b");
     let reason = "Divide error";

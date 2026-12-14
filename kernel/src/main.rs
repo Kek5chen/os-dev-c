@@ -8,7 +8,6 @@ mod ps2;
 mod serial;
 
 use bootloader_api::BootInfo;
-use core::hint::spin_loop;
 use osdev_kernel::{Action, Demo, Keyboard, Screen};
 use spin::{Mutex, Once};
 
@@ -28,8 +27,7 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     let mut demo = Demo::start(&mut screen.lock());
 
     loop {
-        let Some(key) = ps2::poll().and_then(|byte| keyboard.feed(byte)) else {
-            spin_loop();
+        let Some(key) = keyboard.feed(ps2::read()) else {
             continue;
         };
         let action = demo.press(&mut screen.lock(), key);

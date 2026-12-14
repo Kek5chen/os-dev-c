@@ -12,7 +12,8 @@ Rustup reads the pinned nightly, components and target from `rust-toolchain.toml
 The first build downloads and compiles the BIOS bootloader stages.
 
 Press a key to see its PS/2 scan code, unshifted US ASCII value and character.
-The keyboard uses polling and ignores key releases. Single-byte codes are decimal.
+The CPU sleeps between keyboard interrupts. The readout ignores key releases.
+Single-byte codes are decimal.
 Extended codes include the prefix in hexadecimal. For example, slash displays
 `53` and keypad divide displays `0xE035`.
 

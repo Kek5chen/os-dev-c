@@ -92,19 +92,30 @@ impl Machine {
         }
     }
 
-    pub(super) fn expect_halt(&mut self, reason: &str) {
+    pub(super) fn expect_sleep(&mut self, interrupts_enabled: bool) {
         let deadline = Instant::now() + TIMEOUT;
         loop {
             let registers = self.command(
                 "human-monitor-command",
                 json!({"command-line":"info registers"}),
             );
-            if registers.as_str().unwrap().contains("HLT=1") {
-                break;
+            let registers = registers.as_str().unwrap();
+            if registers.contains("HLT=1") {
+                let flags = registers
+                    .split_whitespace()
+                    .find_map(|s| s.strip_prefix("RFL="))
+                    .unwrap();
+                let flags = u64::from_str_radix(flags, 16).unwrap();
+                assert_eq!(flags & (1 << 9) != 0, interrupts_enabled, "{registers}");
+                return;
             }
             assert!(Instant::now() < deadline, "CPU did not halt");
             thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    pub(super) fn expect_halt(&mut self, reason: &str) {
+        self.expect_sleep(false);
         let log = fs::read_to_string(self.files.path().join("serial.log")).unwrap();
         let expected = format!("KXOS halted: {reason}");
         assert!(log.lines().any(|line| line == expected), "{log}");
