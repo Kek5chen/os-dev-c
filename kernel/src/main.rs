@@ -5,6 +5,7 @@
 mod interrupts;
 mod panic;
 mod ps2;
+mod segments;
 mod serial;
 mod timer;
 

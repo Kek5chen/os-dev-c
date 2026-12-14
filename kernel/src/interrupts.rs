@@ -1,4 +1,4 @@
-use super::{ps2, timer};
+use super::{ps2, segments, timer};
 use core::arch::asm;
 use osdev_kernel::Uptime;
 use pic8259::ChainedPics;
@@ -21,9 +21,16 @@ pub(super) fn install() {
     static IDT: Once<InterruptDescriptorTable> = Once::new();
 
     interrupts::disable();
+    segments::install();
     IDT.call_once(|| {
         let mut table = InterruptDescriptorTable::new();
         x86_64::set_general_handler!(&mut table, handle_interrupt);
+        let fault = table.double_fault.set_handler_fn(double_fault);
+        // SAFETY: this gate alone owns the double fault stack in the loaded TSS
+        unsafe { fault.set_stack_index(segments::DOUBLE_FAULT_STACK) };
+        let nmi = table.non_maskable_interrupt.set_handler_fn(non_maskable);
+        // SAFETY: the CPU masks nested NMIs and this stack is reserved for vector 2
+        unsafe { nmi.set_stack_index(segments::NMI_STACK) };
         table[TIMER_VECTOR].set_handler_fn(timer_interrupt);
         table[KEYBOARD_VECTOR].set_handler_fn(keyboard);
         table
@@ -80,11 +87,18 @@ pub(super) fn trigger() -> ! {
     unsafe { asm!("int 0", options(noreturn)) }
 }
 
+extern "x86-interrupt" fn double_fault(_frame: InterruptStackFrame, error: u64) -> ! {
+    panic!("Double fault, error code {error:#x}")
+}
+
+extern "x86-interrupt" fn non_maskable(_frame: InterruptStackFrame) {
+    panic!("Non-maskable interrupt")
+}
+
 fn handle_interrupt(_frame: InterruptStackFrame, vector: u8, error_code: Option<u64>) {
     match vector {
         0 => panic!("Divide error"),
         1 => panic!("Debug exception"),
-        2 => panic!("Non-maskable interrupt"),
         3 => panic!("Breakpoint"),
         4 => panic!("Overflow"),
         _ => match error_code {

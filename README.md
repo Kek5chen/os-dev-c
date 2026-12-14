@@ -2,7 +2,8 @@
 
 KXOS is a small x86-64 operating system written in Rust. It boots via BIOS,
 installs its interrupt descriptor table (IDT) and draws an 80 by 25 text grid
-on the framebuffer.
+on the framebuffer. Double faults and non-maskable interrupts each have a
+dedicated 16 KiB stack so diagnostics can run after a kernel stack overflow.
 
 ## Run
 

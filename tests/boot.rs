@@ -47,6 +47,7 @@ fn nmi_before_keyboard_input() {
     let reason = "Non-maskable interrupt";
     machine.expect_frame(&frame(&[], Some(reason)));
     machine.expect_halt(reason);
+    machine.expect_nmi_stack();
 }
 
 #[test]

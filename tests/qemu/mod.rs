@@ -116,14 +116,48 @@ impl Machine {
         }
     }
 
+    fn monitor(&mut self, command: &str) -> String {
+        self.command("human-monitor-command", json!({"command-line": command}))
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    pub(super) fn expect_nmi_stack(&mut self) {
+        const IST_OFFSET: u64 = 36;
+        const STACK_BYTES: u64 = 16 * 1024;
+        let registers = self.monitor("info registers");
+        let task = registers
+            .lines()
+            .find(|line| line.starts_with("TR "))
+            .unwrap();
+        let base = u64::from_str_radix(task.split_whitespace().nth(2).unwrap(), 16).unwrap();
+        let entries = self.monitor(&format!("x /2gx {:#x}", base + IST_OFFSET));
+        let mut tops = entries
+            .split_whitespace()
+            .skip(1)
+            .map(|s| u64::from_str_radix(s.strip_prefix("0x").unwrap(), 16).unwrap());
+        let fault = tops.next().unwrap();
+        let nmi = tops.next().unwrap();
+        assert!(
+            fault != 0 && nmi != 0 && fault.abs_diff(nmi) >= STACK_BYTES,
+            "{entries}"
+        );
+        let rsp = registers
+            .split_whitespace()
+            .find_map(|s| s.strip_prefix("RSP="))
+            .unwrap();
+        let rsp = u64::from_str_radix(rsp, 16).unwrap();
+        assert!(
+            (nmi - STACK_BYTES..nmi).contains(&rsp),
+            "{registers}\n{entries}"
+        );
+    }
+
     pub(super) fn expect_sleep(&mut self, interrupts_enabled: bool) {
         let deadline = Instant::now() + TIMEOUT;
         loop {
-            let registers = self.command(
-                "human-monitor-command",
-                json!({"command-line":"info registers"}),
-            );
-            let registers = registers.as_str().unwrap();
+            let registers = self.monitor("info registers");
             if registers.contains("HLT=1") {
                 let flags = registers
                     .split_whitespace()
