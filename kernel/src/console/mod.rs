@@ -1,10 +1,11 @@
+mod editor;
 mod transcript;
 
 use crate::{
     screen::{CYAN, GREEN},
     KeyPress, Screen, SystemInfo,
 };
-use arrayvec::ArrayString;
+use editor::Editor;
 use transcript::Transcript;
 
 const LEFT: usize = 3;
@@ -15,7 +16,7 @@ const INPUT_WIDTH: usize = WIDTH - PROMPT.len() - 1;
 
 #[derive(Default)]
 pub(crate) struct Console {
-    input: ArrayString<INPUT_WIDTH>,
+    editor: Editor,
     transcript: Transcript,
 }
 
@@ -27,11 +28,7 @@ impl Console {
         screen.print(LEFT + WIDTH - HINT.len(), 2, format_args!("{HINT}"));
         self.transcript.draw(screen, 0);
         screen.prompt(INPUT_ROW);
-        screen.print(
-            LEFT + PROMPT.len(),
-            INPUT_ROW,
-            format_args!("{}_", self.input),
-        );
+        self.editor.draw(screen, 0, 0);
     }
 
     pub(crate) fn press(
@@ -40,29 +37,22 @@ impl Console {
         key: KeyPress,
         system: &SystemInfo<'_>,
     ) {
-        let column = LEFT + PROMPT.len();
-        let len = self.input.len();
-        match key.keycode {
-            b'\n' | 27 => {
-                if key.keycode == b'\n' && !self.input.trim().is_empty() {
-                    let previous_rows = self.transcript.len();
-                    self.transcript.execute(&self.input, system, screen.info);
-                    self.transcript.draw(screen, previous_rows);
-                }
-                self.input.clear();
-                screen.print(column, INPUT_ROW, format_args!("_{:len$}", ""));
+        let previous_len = self.editor.text().len();
+        let start = if key.keycode == b'\n' {
+            let input = self.editor.text().trim();
+            if !input.is_empty() {
+                let previous_rows = self.transcript.len();
+                self.transcript.execute(input, system, screen.info);
+                self.transcript.draw(screen, previous_rows);
             }
-            8 if len > 0 => {
-                self.input.pop();
-                screen.print(column + len - 1, INPUT_ROW, format_args!("_ "));
-            }
-            b' '..=b'~' if !self.input.is_full() => {
-                let ch = char::from(key.keycode);
-                self.input.push(ch);
-                screen.print(column + len, INPUT_ROW, format_args!("{ch}_"));
-            }
-            _ => {}
-        }
+            self.editor.submit();
+            0
+        } else if let Some(column) = self.editor.edit(key) {
+            column
+        } else {
+            return;
+        };
+        self.editor.draw(screen, start, previous_len);
     }
 }
 

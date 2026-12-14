@@ -92,11 +92,26 @@ impl<'a> Screen<'a> {
     }
 
     pub(crate) fn print(&mut self, column: usize, row: usize, text: fmt::Arguments<'_>) {
+        self.position(column, row);
+        self.write_fmt(text)
+            .expect("screen writes clip at the end of the line");
+    }
+
+    fn position(&mut self, column: usize, row: usize) {
         let width = GLYPH_SIZE * self.scale_x;
         self.x_pixels = (self.info.width - COLUMNS * width) / 2 + column.min(COLUMNS) * width;
         self.row = row;
-        self.write_fmt(text)
-            .expect("screen writes clip at the end of the line");
+    }
+
+    pub(crate) fn cursor(&mut self, column: usize, row: usize, byte: Option<u8>) {
+        if column >= COLUMNS || row >= ROWS {
+            return;
+        }
+        self.position(column, row);
+        match byte {
+            Some(ch) => self.draw_glyph(&BASIC_LEGACY[usize::from(ch)].map(|bits| !bits)),
+            None => self.draw_glyph(&BASIC_LEGACY[usize::from(b'_')]),
+        }
     }
 
     fn draw_glyph(&mut self, glyph: &[u8; GLYPH_SIZE]) {

@@ -125,3 +125,28 @@ fn console_keeps_input_and_output_across_views() {
     machine.press("z");
     machine.expect_text(3, 21, "kxos> !Z_");
 }
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn console_edits_and_recalls_commands() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> _");
+    for key in [
+        "e", "c", "o", "spc", "x", "z", "home", "right", "right", "h", "end", "left", "delete",
+    ] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 21, "kxos> echo x_ ");
+    machine.press("ret");
+    machine.expect_text(3, 5, "x");
+    for key in ["a", "c", "left", "up"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 21, "kxos> echo x_");
+    for key in ["down", "b", "end"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 21, "kxos> abc_   ");
+}

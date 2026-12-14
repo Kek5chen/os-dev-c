@@ -26,7 +26,9 @@ to the keyboard readout and disarms the test.
 
 Press **F3** to open the console. Type `help` for commands, `cpu`, `mem` or
 `video` for hardware details, `echo` to print text, or `clear` to clear the
-output. Backspace removes a character and Esc clears the current line.
+output. Use Left, Right, Home and End to move, Backspace and Delete to edit,
+and Esc to clear the line. Up and Down browse the last 16 commands. Moving
+past the newest entry restores your draft and cursor.
 Both Shift keys and Caps Lock work in the console with the US layout.
 Switching views preserves the console output and unfinished input.
 
