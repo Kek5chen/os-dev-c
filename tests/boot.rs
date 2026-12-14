@@ -90,3 +90,28 @@ fn keyboard_and_armed_interrupt() {
     machine.expect_frame(&frame(&keys, Some(reason)));
     machine.expect_halt(reason);
 }
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn console_keeps_input_and_output_across_views() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> _");
+    for key in ["e", "c", "h", "o", "spc", "a", "b", "c", "backspace"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 21, "kxos> echo ab_ ");
+    machine.press("ret");
+    machine.expect_text(3, 5, "ab");
+    machine.press("m");
+    machine.expect_text(3, 21, "kxos> m_ ");
+    machine.press("f1");
+    machine.expect_frame(&frame(&[], None));
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> m_");
+    machine.expect_text(3, 4, "kxos> echo ab");
+    machine.expect_text(3, 5, "ab");
+    machine.press("esc");
+    machine.expect_text(3, 21, "kxos> _ ");
+}

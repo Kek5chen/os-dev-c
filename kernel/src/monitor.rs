@@ -1,7 +1,8 @@
-use crate::{demo::Demo, KeyPress, Screen, SystemInfo};
+use crate::{console::Console, demo::Demo, KeyPress, Screen, SystemInfo};
 
 const F1: u32 = 0x3b;
 const F2: u32 = 0x3c;
+const F3: u32 = 0x3d;
 
 /// An operation for the kernel to perform after releasing the screen.
 #[derive(Debug, PartialEq, Eq)]
@@ -13,12 +14,14 @@ pub enum Action {
 enum View {
     Keyboard(Demo),
     System,
+    Console,
 }
 
-/// Switches between the keyboard demo and system information.
+/// Routes keyboard input to the selected screen.
 pub struct Monitor<'a> {
     view: View,
     system: SystemInfo<'a>,
+    console: Console,
 }
 
 impl<'a> Monitor<'a> {
@@ -26,7 +29,11 @@ impl<'a> Monitor<'a> {
     pub fn start(screen: &mut Screen<'_>, system: SystemInfo<'a>) -> Self {
         let view = View::Keyboard(Demo::start(screen));
         Self::navigation(screen);
-        Self { view, system }
+        Self {
+            view,
+            system,
+            console: Console::default(),
+        }
     }
 
     /// Sends a press to the active view or selects another view.
@@ -37,10 +44,18 @@ impl<'a> Monitor<'a> {
                 self.system.draw(screen);
                 self.view = View::System;
             }
+            F3 => {
+                self.console.draw(screen);
+                self.view = View::Console;
+            }
             _ => {
                 return match &mut self.view {
                     View::Keyboard(demo) => demo.press(screen, key),
                     View::System => Action::Continue,
+                    View::Console => {
+                        self.console.press(screen, key, &self.system);
+                        Action::Continue
+                    }
                 }
             }
         }
@@ -49,8 +64,8 @@ impl<'a> Monitor<'a> {
     }
 
     fn navigation(screen: &mut Screen<'_>) {
-        screen.set_color([0x7d, 0xc6, 0xeb]);
-        screen.center(24, "F1  Keyboard     F2  System");
+        screen.set_color(crate::screen::CYAN);
+        screen.center(24, "F1  Keyboard     F2  System     F3  Console");
         screen.set_color(crate::screen::GREEN);
     }
 }

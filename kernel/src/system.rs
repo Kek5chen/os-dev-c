@@ -9,9 +9,9 @@ pub struct SystemInfo<'a> {
 }
 
 #[derive(Default)]
-struct UsableMemory {
-    total_bytes: u64,
-    largest_bytes: u64,
+pub(crate) struct UsableMemory {
+    pub(crate) total_bytes: u64,
+    pub(crate) largest_bytes: u64,
 }
 
 impl UsableMemory {
@@ -29,8 +29,12 @@ impl UsableMemory {
 }
 
 impl SystemInfo<'_> {
+    pub(crate) fn usable_memory(&self) -> UsableMemory {
+        UsableMemory::from_regions(self.regions)
+    }
+
     pub(crate) fn draw(&self, screen: &mut Screen<'_>) {
-        let memory = UsableMemory::from_regions(self.regions);
+        let memory = self.usable_memory();
         let display = screen.info;
         screen.clear();
         screen.center(3, "KXOS system");

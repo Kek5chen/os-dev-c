@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), no_std)]
 
+mod console;
 mod demo;
 mod keyboard;
 mod monitor;

@@ -3,9 +3,10 @@ use core::fmt::{self, Write};
 use font8x8::legacy::BASIC_LEGACY;
 use snafu::Snafu;
 
-const COLUMNS: usize = 80;
+pub(crate) const COLUMNS: usize = 80;
 const ROWS: usize = 25;
 const GLYPH_SIZE: usize = 8;
+pub(crate) const CYAN: [u8; 3] = [0x7d, 0xc6, 0xeb];
 pub(crate) const GREEN: [u8; 3] = [0x55, 0xff, 0x55];
 pub(crate) const RED: [u8; 3] = [0xff, 0x55, 0x55];
 

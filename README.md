@@ -24,6 +24,11 @@ to start again. Before the test is armed, **b** behaves like any other letter.
 Press **F2** for processor, boot memory and framebuffer details. **F1** returns
 to the keyboard readout and disarms the test.
 
+Press **F3** to open the console. Type `help` for commands, `cpu`, `mem` or
+`video` for hardware details, `echo` to print text, or `clear` to clear the
+output. Backspace removes a character and Esc clears the current line.
+Switching views preserves the console output and unfinished input.
+
 To see panic diagnostics even when the framebuffer cannot be used, run
 `cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
 halt reason to the bootloader's COM1 port.
