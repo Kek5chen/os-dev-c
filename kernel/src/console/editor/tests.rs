@@ -124,3 +124,24 @@ fn tab_can_reach_every_command_without_typing() {
     editor.type_bytes("\t");
     assert_eq!(editor.text(), COMMANDS[0].0);
 }
+
+#[test]
+fn control_shortcuts_preserve_text_on_the_other_side_of_the_cursor() {
+    let mut editor = Editor::default();
+    editor.type_bytes("echo one  two");
+    for _ in 0..3 {
+        editor.press(scan::LEFT);
+    }
+    editor.type_bytes("\x17");
+    assert_eq!(editor.text(), "echo two");
+    editor.type_bytes("\x15");
+    assert_eq!(editor.text(), "two");
+    editor.type_bytes("\x17\x15");
+    assert_eq!(editor.text(), "two");
+    editor.type_bytes("one \x0b");
+    assert_eq!(editor.text(), "one ");
+    editor.type_bytes("\x01a\x05z");
+    assert_eq!(editor.text(), "aone z");
+    editor.type_bytes("\x03");
+    assert!(editor.text().is_empty());
+}

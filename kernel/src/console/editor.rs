@@ -2,6 +2,12 @@ use super::{command::Completion, INPUT_ROW, INPUT_WIDTH, LEFT, PROMPT};
 use crate::{keyboard::scan, KeyPress, Screen};
 use arrayvec::ArrayVec;
 
+const CTRL_A: u8 = 1;
+const CTRL_C: u8 = 3;
+const CTRL_E: u8 = 5;
+const CTRL_K: u8 = 11;
+const CTRL_U: u8 = 21;
+const CTRL_W: u8 = 23;
 const HISTORY_SIZE: usize = 16;
 type Input = ArrayVec<u8, INPUT_WIDTH>;
 
@@ -54,9 +60,20 @@ impl Editor {
             (scan::DOWN, _) => return self.newer(),
             (scan::LEFT, _) if self.cursor > 0 => self.cursor -= 1,
             (scan::RIGHT, _) if self.cursor < self.input.len() => self.cursor += 1,
-            (scan::HOME, _) => self.cursor = 0,
-            (scan::END, _) => self.cursor = self.input.len(),
-            (_, 27) => self.clear(),
+            (scan::HOME, _) | (_, CTRL_A) => self.cursor = 0,
+            (scan::END, _) | (_, CTRL_E) => self.cursor = self.input.len(),
+            (_, CTRL_C | 27) => self.clear(),
+            (_, CTRL_K) => self.input.truncate(self.cursor),
+            (_, CTRL_U) => {
+                self.input.drain(..self.cursor);
+                self.cursor = 0;
+            }
+            (_, CTRL_W) => {
+                let left = self.text()[..self.cursor].trim_end();
+                let start = left.rfind(' ').map_or(0, |index| index + 1);
+                self.input.drain(start..self.cursor);
+                self.cursor = start;
+            }
             (_, 8) if self.cursor > 0 => {
                 self.cursor -= 1;
                 self.input.remove(self.cursor);

@@ -46,10 +46,7 @@ impl Transcript {
         };
         match (command, args.trim_start()) {
             (Command::Help, "") => self.help(),
-            (Command::Clear, "") => {
-                self.lines.clear();
-                self.oldest = 0;
-            }
+            (Command::Clear, "") => self.clear(),
             (Command::Pci, args) => self.pci(args, pci),
             (Command::Echo, text) => self.line(format_args!("{text}")),
             (Command::Cpu, "") => self.line(format_args!(
@@ -67,6 +64,12 @@ impl Transcript {
             )),
             _ => self.line(format_args!("{name} takes no arguments")),
         }
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.lines.clear();
+        self.oldest = 0;
+        self.rows_above_bottom = 0;
     }
 
     fn help(&mut self) {

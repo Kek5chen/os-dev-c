@@ -210,6 +210,16 @@ fn scrollback_leaves_the_prompt_intact() {
     machine.press("pgdn");
     machine.expect_text(3, 4, "kxos> cpu   ");
     machine.expect_text(3, 21, "kxos> x_");
+    machine.command(
+        "send-key",
+        json!({"keys": [
+            {"type":"qcode","data":"ctrl"}, {"type":"qcode","data":"l"}
+        ]}),
+    );
+    machine.expect_text(3, 4, "            ");
+    machine.expect_sleep(true);
+    machine.expect_text(3, 21, "kxos> x_");
+    machine.expect_text(23, 2, "                         ");
 }
 
 #[test]

@@ -37,6 +37,10 @@ Page Up and Page Down browse the last 64 lines of output without changing
 your draft. A new command jumps to the latest output. Switching views keeps
 the current scroll position and unfinished input.
 
+Ctrl+A and Ctrl+E move to the start and end of the line. Ctrl+U and Ctrl+K
+delete from the cursor to the start or end. Ctrl+W removes the previous word,
+Ctrl+C cancels the draft and Ctrl+L clears the output while keeping the draft.
+
 Use `pci` in the console to list bus 00. To inspect another bus or a specific
 slot, enter hexadecimal numbers such as `pci 01` or `pci 00 1f`. Each row shows
 the bus, slot, function, vendor and device IDs, and PCI class. The command

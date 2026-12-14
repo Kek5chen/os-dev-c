@@ -11,6 +11,7 @@ use bootloader_api::info::FrameBufferInfo;
 use editor::Editor;
 use transcript::Transcript;
 
+const CTRL_L: u8 = 12;
 const LEFT: usize = 3;
 const WIDTH: usize = crate::screen::COLUMNS - 2 * LEFT;
 const PROMPT: &str = "kxos> ";
@@ -49,6 +50,12 @@ impl Console {
     ) {
         if matches!(key.scancode, scan::PAGE_UP | scan::PAGE_DOWN) {
             self.transcript.scroll(screen, key.scancode);
+            return;
+        }
+        if key.keycode == CTRL_L {
+            let previous_rows = self.transcript.visible_rows();
+            self.transcript.clear();
+            self.transcript.draw(screen, previous_rows);
             return;
         }
         let previous_len = self.editor.text().len();

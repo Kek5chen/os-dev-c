@@ -83,6 +83,8 @@ impl Keyboard {
 
     fn update_modifiers(&mut self, code: KeyCode, down: bool) {
         match code {
+            KeyCode::LControl => self.modifiers.lctrl = down,
+            KeyCode::RControl => self.modifiers.rctrl = down,
             KeyCode::LShift => self.modifiers.lshift = down,
             KeyCode::RShift => self.modifiers.rshift = down,
             KeyCode::CapsLock => {
@@ -98,10 +100,11 @@ impl Keyboard {
 
 impl KeyPress {
     fn new(scancode: u32, code: KeyCode, modifiers: &Modifiers) -> Self {
-        let keycode = match Us104Key.map_keycode(code, modifiers, HandleControl::Ignore) {
-            DecodedKey::Unicode(c) if c.is_ascii() => c as u8,
-            _ => 0,
-        };
+        let keycode =
+            match Us104Key.map_keycode(code, modifiers, HandleControl::MapLettersToUnicode) {
+                DecodedKey::Unicode(c) if c.is_ascii() => c as u8,
+                _ => 0,
+            };
         Self { scancode, keycode }
     }
 }
@@ -223,6 +226,21 @@ mod tests {
         for byte in [0xe0, 0x2a, 0xe0, 0x37] {
             keyboard.feed_text(byte);
         }
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'a');
+    }
+
+    #[test]
+    fn control_letters_only_apply_to_console_text() {
+        let mut keyboard = Keyboard::default();
+        keyboard.feed_text(0x1d);
+        assert_eq!(keyboard.feed(0x1e).unwrap().keycode, b'a');
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, 1);
+        for byte in [0xe0, 0x1d, 0x9d] {
+            keyboard.feed_text(byte);
+        }
+        assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, 1);
+        keyboard.feed(0xe0);
+        keyboard.feed(0x9d);
         assert_eq!(keyboard.feed_text(0x1e).unwrap().keycode, b'a');
     }
 }
