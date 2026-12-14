@@ -123,6 +123,26 @@ impl Machine {
             .to_owned()
     }
 
+    pub(super) fn inject_nmi(&mut self) -> String {
+        self.command("stop", json!({}));
+        let registers = self.monitor("info registers");
+        self.command("inject-nmi", json!({}));
+        self.command("cont", json!({}));
+        let ip = register(&registers, "RIP=");
+        let sp = register(&registers, "RSP=");
+        format!("KXOS interrupt 2: RIP={ip:#018x} RSP={sp:#018x} RFLAGS=")
+    }
+
+    pub(super) fn expect_exception(&self, prefix: &str) {
+        let log = fs::read_to_string(self.files.path().join("serial.log")).unwrap();
+        let line = log
+            .lines()
+            .find(|line| line.starts_with(prefix))
+            .unwrap_or_else(|| panic!("{log}"));
+        let flags = register(line, "RFLAGS=0x");
+        assert_ne!(flags & 2, 0, "{line}");
+    }
+
     pub(super) fn expect_nmi_stack(&mut self) {
         const IST_OFFSET: u64 = 36;
         const STACK_BYTES: u64 = 16 * 1024;
@@ -143,11 +163,7 @@ impl Machine {
             fault != 0 && nmi != 0 && fault.abs_diff(nmi) >= STACK_BYTES,
             "{entries}"
         );
-        let rsp = registers
-            .split_whitespace()
-            .find_map(|s| s.strip_prefix("RSP="))
-            .unwrap();
-        let rsp = u64::from_str_radix(rsp, 16).unwrap();
+        let rsp = register(&registers, "RSP=");
         assert!(
             (nmi - STACK_BYTES..nmi).contains(&rsp),
             "{registers}\n{entries}"
@@ -159,11 +175,7 @@ impl Machine {
         loop {
             let registers = self.monitor("info registers");
             if registers.contains("HLT=1") {
-                let flags = registers
-                    .split_whitespace()
-                    .find_map(|s| s.strip_prefix("RFL="))
-                    .unwrap();
-                let flags = u64::from_str_radix(flags, 16).unwrap();
+                let flags = register(&registers, "RFL=");
                 assert_eq!(flags & (1 << 9) != 0, interrupts_enabled, "{registers}");
                 return;
             }
@@ -186,6 +198,14 @@ impl Drop for Machine {
         let _ = self.process.kill();
         let _ = self.process.wait();
     }
+}
+
+fn register(registers: &str, prefix: &str) -> u64 {
+    let value = registers
+        .split_whitespace()
+        .find_map(|s| s.strip_prefix(prefix))
+        .unwrap();
+    u64::from_str_radix(value, 16).unwrap()
 }
 
 fn glyph_matches(frame: &[u8], column: usize, row: usize, byte: u8) -> bool {

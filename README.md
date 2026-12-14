@@ -42,7 +42,9 @@ and End to browse long maps. Firmware entries retain their original type tags.
 
 To see panic diagnostics even when the framebuffer cannot be used, run
 `cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
-halt reason to the bootloader's COM1 port.
+halt reason to the bootloader's COM1 port. CPU exceptions also report the
+vector, saved instruction and stack pointers, and flags. Page faults include
+the faulting linear address from CR2.
 
 ## Build and test
 

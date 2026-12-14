@@ -1,4 +1,4 @@
-use super::{ps2, segments, timer};
+use super::{ps2, segments, serial, timer};
 use core::arch::asm;
 use osdev_kernel::Uptime;
 use pic8259::ChainedPics;
@@ -87,15 +87,18 @@ pub(super) fn trigger() -> ! {
     unsafe { asm!("int 0", options(noreturn)) }
 }
 
-extern "x86-interrupt" fn double_fault(_frame: InterruptStackFrame, error: u64) -> ! {
+extern "x86-interrupt" fn double_fault(frame: InterruptStackFrame, error: u64) -> ! {
+    serial::exception(8, &frame);
     panic!("Double fault, error code {error:#x}")
 }
 
-extern "x86-interrupt" fn non_maskable(_frame: InterruptStackFrame) {
+extern "x86-interrupt" fn non_maskable(frame: InterruptStackFrame) {
+    serial::exception(2, &frame);
     panic!("Non-maskable interrupt")
 }
 
-fn handle_interrupt(_frame: InterruptStackFrame, vector: u8, error_code: Option<u64>) {
+fn handle_interrupt(frame: InterruptStackFrame, vector: u8, error_code: Option<u64>) {
+    serial::exception(vector, &frame);
     match vector {
         0 => panic!("Divide error"),
         1 => panic!("Debug exception"),

@@ -43,11 +43,13 @@ fn frame(keys: &[(u32, u8)], failure: Option<&str>) -> Vec<u8> {
 fn nmi_before_keyboard_input() {
     let mut machine = Machine::boot();
     machine.expect_frame(&frame(&[], None));
-    machine.command("inject-nmi", json!({}));
+    machine.expect_sleep(true);
+    let saved = machine.inject_nmi();
     let reason = "Non-maskable interrupt";
     machine.expect_frame(&frame(&[], Some(reason)));
     machine.expect_halt(reason);
     machine.expect_nmi_stack();
+    machine.expect_exception(&saved);
 }
 
 #[test]
@@ -93,6 +95,7 @@ fn keyboard_and_armed_interrupt() {
     let reason = "Divide error";
     machine.expect_frame(&frame(&keys, Some(reason)));
     machine.expect_halt(reason);
+    machine.expect_exception("KXOS interrupt 0: RIP=0x");
 }
 
 #[test]
