@@ -202,3 +202,38 @@ fn scrollback_leaves_the_prompt_intact() {
     machine.expect_text(3, 4, "kxos> cpu   ");
     machine.expect_text(3, 21, "kxos> x_");
 }
+
+#[test]
+#[ignore = "requires qemu-system-x86_64, run make boot-test"]
+fn pci_inventory_matches_the_emulated_bus() {
+    let mut machine = Machine::boot();
+    machine.expect_frame(&frame(&[], None));
+    let buses = machine.command("query-pci", json!({}));
+    let root = buses
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|bus| bus["bus"] == 0)
+        .unwrap();
+    let devices = root["devices"].as_array().unwrap();
+    assert!(!devices.is_empty());
+    machine.press("f3");
+    machine.expect_text(3, 21, "kxos> _");
+    for key in ["p", "c", "i", "ret"] {
+        machine.press(key);
+    }
+    machine.expect_text(3, 5, "Address  Vendor:ID  Class   Device");
+    for (row, device) in devices.iter().enumerate() {
+        let identity = format!(
+            "00:{:02x}.{}  {:04x}:{:04x}  {:04x}",
+            device["slot"].as_u64().unwrap(),
+            device["function"].as_u64().unwrap(),
+            device["id"]["vendor"].as_u64().unwrap(),
+            device["id"]["device"].as_u64().unwrap(),
+            device["class_info"]["class"].as_u64().unwrap(),
+        );
+        machine.expect_text(3, 6 + row, &identity);
+    }
+    machine.expect_sleep(true);
+    machine.expect_text(3, 6 + devices.len(), "         ");
+}

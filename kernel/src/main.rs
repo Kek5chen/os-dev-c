@@ -4,6 +4,7 @@
 
 mod interrupts;
 mod panic;
+mod pci;
 mod ps2;
 mod segments;
 mod serial;
@@ -33,6 +34,8 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
         kernel_bytes: boot_info.kernel_len,
     };
     let mut monitor = Monitor::start(&mut screen.lock(), system);
+
+    monitor.connect_pci(pci::read_config);
 
     loop {
         match interrupts::wait(monitor.uptime()) {

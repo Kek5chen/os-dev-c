@@ -36,6 +36,11 @@ Page Up and Page Down browse the last 64 lines of output without changing
 your draft. A new command jumps to the latest output. Switching views keeps
 the current scroll position and unfinished input.
 
+Use `pci` in the console to list bus 00. To inspect another bus or a specific
+slot, enter hexadecimal numbers such as `pci 01` or `pci 00 1f`. Each row shows
+the bus, slot, function, vendor and device IDs, and PCI class. The command
+reads configuration registers without changing device settings.
+
 Press **F4** for the physical memory map. Addresses are hexadecimal, end
 addresses are exclusive and sizes are in bytes. Use Page Up, Page Down, Home
 and End to browse long maps. Firmware entries retain their original type tags.

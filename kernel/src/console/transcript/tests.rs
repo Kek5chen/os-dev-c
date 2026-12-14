@@ -1,5 +1,6 @@
 use super::*;
-use bootloader_api::info::PixelFormat;
+use crate::{SystemInfo, Uptime};
+use bootloader_api::info::{FrameBufferInfo, PixelFormat};
 
 fn display_info() -> FrameBufferInfo {
     FrameBufferInfo {
@@ -19,7 +20,15 @@ fn run(output: &mut Transcript, command: &str) {
         kernel_bytes: 0,
     };
     let display = display_info();
-    output.execute(command, &system, display, Uptime::from_ticks(21));
+    output.execute(
+        command,
+        Environment {
+            system: &system,
+            display,
+            uptime: Uptime::from_ticks(21),
+            pci: None,
+        },
+    );
 }
 
 #[test]

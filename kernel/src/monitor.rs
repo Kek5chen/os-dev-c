@@ -1,6 +1,8 @@
 use crate::{
-    console::Console, demo::Demo, memory_map::MemoryMap, KeyPress, Keyboard, Screen, SystemInfo,
-    Uptime,
+    console::{Console, Environment},
+    demo::Demo,
+    memory_map::MemoryMap,
+    KeyPress, Keyboard, Screen, SystemInfo, Uptime,
 };
 
 const F1: u32 = 0x3b;
@@ -29,6 +31,7 @@ pub struct Monitor<'a> {
     console: Console,
     keyboard: Keyboard,
     uptime: Uptime,
+    pci: Option<fn(u32) -> u32>,
 }
 
 impl<'a> Monitor<'a> {
@@ -42,7 +45,13 @@ impl<'a> Monitor<'a> {
             console: Console::default(),
             keyboard: Keyboard::default(),
             uptime: Uptime::default(),
+            pci: None,
         }
+    }
+
+    /// Supplies a reader for PCI configuration mechanism 1 addresses.
+    pub fn connect_pci(&mut self, read: fn(u32) -> u32) {
+        self.pci = Some(read);
     }
 
     /// Returns the last elapsed second delivered to the monitor.
@@ -84,7 +93,16 @@ impl<'a> Monitor<'a> {
                 match &mut self.view {
                     View::Keyboard(demo) => return demo.press(screen, key),
                     View::System => {}
-                    View::Console => self.console.press(screen, key, &self.system, self.uptime),
+                    View::Console => self.console.press(
+                        screen,
+                        key,
+                        Environment {
+                            system: &self.system,
+                            display: screen.info,
+                            uptime: self.uptime,
+                            pci: self.pci,
+                        },
+                    ),
                     View::MemoryMap(map) => map.press(screen, key.scancode),
                 }
                 return Action::Continue;

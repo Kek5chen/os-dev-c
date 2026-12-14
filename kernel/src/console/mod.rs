@@ -6,6 +6,7 @@ use crate::{
     screen::{CYAN, GREEN},
     KeyPress, Screen, SystemInfo, Uptime,
 };
+use bootloader_api::info::FrameBufferInfo;
 use editor::Editor;
 use transcript::Transcript;
 
@@ -14,6 +15,13 @@ const WIDTH: usize = crate::screen::COLUMNS - 2 * LEFT;
 const PROMPT: &str = "kxos> ";
 const INPUT_ROW: usize = 21;
 const INPUT_WIDTH: usize = WIDTH - PROMPT.len() - 1;
+
+pub(crate) struct Environment<'a> {
+    pub(crate) system: &'a SystemInfo<'a>,
+    pub(crate) display: FrameBufferInfo,
+    pub(crate) uptime: Uptime,
+    pub(crate) pci: Option<fn(u32) -> u32>,
+}
 
 #[derive(Default)]
 pub(crate) struct Console {
@@ -36,8 +44,7 @@ impl Console {
         &mut self,
         screen: &mut Screen<'_>,
         key: KeyPress,
-        system: &SystemInfo<'_>,
-        uptime: Uptime,
+        environment: Environment<'_>,
     ) {
         if matches!(key.scancode, scan::PAGE_UP | scan::PAGE_DOWN) {
             self.transcript.scroll(screen, key.scancode);
@@ -48,7 +55,7 @@ impl Console {
             let input = self.editor.text().trim();
             if !input.is_empty() {
                 let previous_rows = self.transcript.visible_rows();
-                self.transcript.execute(input, system, screen.info, uptime);
+                self.transcript.execute(input, environment);
                 self.transcript.draw(screen, previous_rows);
             }
             self.editor.submit();

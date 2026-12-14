@@ -1,7 +1,8 @@
-use super::{LEFT, PROMPT, WIDTH};
-use crate::{keyboard::scan, Screen, SystemInfo, Uptime};
+mod pci;
+
+use super::{Environment, LEFT, PROMPT, WIDTH};
+use crate::{keyboard::scan, Screen};
 use arrayvec::{ArrayString, ArrayVec};
-use bootloader_api::info::FrameBufferInfo;
 use core::fmt::{self, Write};
 
 const TOP: usize = 4;
@@ -22,13 +23,13 @@ pub(super) struct Transcript {
 }
 
 impl Transcript {
-    pub(super) fn execute(
-        &mut self,
-        input: &str,
-        system: &SystemInfo<'_>,
-        display: FrameBufferInfo,
-        uptime: Uptime,
-    ) {
+    pub(super) fn execute(&mut self, input: &str, environment: Environment<'_>) {
+        let Environment {
+            system,
+            display,
+            uptime,
+            pci,
+        } = environment;
         let input = input.trim();
         self.rows_above_bottom = 0;
         self.new_line().command = true;
@@ -45,12 +46,15 @@ impl Transcript {
                 self.line(format_args!(
                     "clear  Clear the console    help   Show commands"
                 ));
-                self.line(format_args!("uptime Elapsed kernel time"));
+                self.line(format_args!(
+                    "uptime Elapsed kernel time  pci    List PCI devices"
+                ));
             }
             ("clear", "") => {
                 self.lines.clear();
                 self.oldest = 0;
             }
+            ("pci", args) => self.pci(args, pci),
             ("echo", text) => self.line(format_args!("{text}")),
             ("cpu", "") => self.line(format_args!(
                 "{}",
