@@ -1,8 +1,11 @@
-use crate::{console::Console, demo::Demo, KeyPress, Keyboard, Screen, SystemInfo};
+use crate::{
+    console::Console, demo::Demo, memory_map::MemoryMap, KeyPress, Keyboard, Screen, SystemInfo,
+};
 
 const F1: u32 = 0x3b;
 const F2: u32 = 0x3c;
 const F3: u32 = 0x3d;
+const F4: u32 = 0x3e;
 
 /// An operation for the kernel to perform after releasing the screen.
 #[derive(Debug, PartialEq, Eq)]
@@ -11,15 +14,16 @@ pub enum Action {
     TriggerInterrupt,
 }
 
-enum View {
+enum View<'a> {
     Keyboard(Demo),
     System,
     Console,
+    MemoryMap(MemoryMap<'a>),
 }
 
 /// Routes keyboard input to the selected screen.
 pub struct Monitor<'a> {
-    view: View,
+    view: View<'a>,
     system: SystemInfo<'a>,
     console: Console,
     keyboard: Keyboard,
@@ -58,15 +62,15 @@ impl<'a> Monitor<'a> {
                 self.console.draw(screen);
                 self.view = View::Console;
             }
+            F4 => self.view = View::MemoryMap(MemoryMap::start(screen, self.system.regions)),
             _ => {
-                return match &mut self.view {
-                    View::Keyboard(demo) => demo.press(screen, key),
-                    View::System => Action::Continue,
-                    View::Console => {
-                        self.console.press(screen, key, &self.system);
-                        Action::Continue
-                    }
+                match &mut self.view {
+                    View::Keyboard(demo) => return demo.press(screen, key),
+                    View::System => {}
+                    View::Console => self.console.press(screen, key, &self.system),
+                    View::MemoryMap(map) => map.press(screen, key.scancode),
                 }
+                return Action::Continue;
             }
         }
         Self::navigation(screen);
@@ -75,7 +79,10 @@ impl<'a> Monitor<'a> {
 
     fn navigation(screen: &mut Screen<'_>) {
         screen.set_color(crate::screen::CYAN);
-        screen.center(24, "F1  Keyboard     F2  System     F3  Console");
+        screen.center(
+            24,
+            "F1  Keyboard     F2  System     F3  Console     F4  Memory",
+        );
         screen.set_color(crate::screen::GREEN);
     }
 }

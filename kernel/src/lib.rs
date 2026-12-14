@@ -3,6 +3,7 @@
 mod console;
 mod demo;
 mod keyboard;
+mod memory_map;
 mod monitor;
 mod report;
 mod screen;

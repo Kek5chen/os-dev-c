@@ -133,3 +133,29 @@ fn rejects_invalid_framebuffer_layouts() {
         assert!(Screen::new(invalid, &mut buffer).is_err());
     }
 }
+
+#[test]
+fn memory_pages_clear_stale_regions_and_preserve_firmware_tags() {
+    use crate::{keyboard::scan, memory_map::MemoryMap};
+    use bootloader_api::info::{MemoryRegion, MemoryRegionKind};
+
+    let info = layout(PixelFormat::Rgb, 3);
+    let mut buffer = vec![0; info.byte_len];
+    let mut screen = Screen::new(info, &mut buffer).unwrap();
+    let mut regions = [MemoryRegion::empty(); 16];
+    regions[0].kind = MemoryRegionKind::UnknownBios(u32::MAX);
+    regions[15] = MemoryRegion {
+        start: u64::MAX - 1,
+        end: u64::MAX,
+        kind: MemoryRegionKind::Usable,
+    };
+    let mut map = MemoryMap::start(&mut screen, &regions);
+    screen.assert_text(60 * 8, 5, "BIOS 0xFFFFFFFF", GREEN);
+    map.press(&mut screen, scan::PAGE_DOWN);
+    screen.assert_text(2 * 8, 5, "FFFFFFFFFFFFFFFE  FFFFFFFFFFFFFFFF", GREEN);
+    screen.assert_text(60 * 8, 5, "Usable         ", GREEN);
+    screen.assert_text(2 * 8, 6, &" ".repeat(76), GREEN);
+    screen.assert_text(2 * 8, 21, "Regions 16-16 of 16", GREEN);
+    map.press(&mut screen, scan::HOME);
+    screen.assert_text(2 * 8, 21, "Regions 1-15 of 16 ", GREEN);
+}

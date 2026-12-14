@@ -59,6 +59,9 @@ fn system_view_and_disarmed_return() {
     machine.press("f2");
     machine.expect_text(8, 15, "Display         1280 x 720 pixels");
     machine.expect_text(8, 11, "Usable RAM");
+    machine.press("f4");
+    machine.expect_text(7, 4, "Start (hex)   End excl. (hex)");
+    machine.expect_text(2, 21, "Regions 1-");
     machine.press("f1");
     machine.expect_frame(&frame(&[], None));
     machine.press("b");

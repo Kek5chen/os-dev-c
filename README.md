@@ -32,6 +32,10 @@ past the newest entry restores your draft and cursor.
 Both Shift keys and Caps Lock work in the console with the US layout.
 Switching views preserves the console output and unfinished input.
 
+Press **F4** for the physical memory map. Addresses are hexadecimal, end
+addresses are exclusive and sizes are in bytes. Use Page Up, Page Down, Home
+and End to browse long maps. Firmware entries retain their original type tags.
+
 To see panic diagnostics even when the framebuffer cannot be used, run
 `cargo run --release -- -serial stdio` in the Nix shell. KXOS writes the
 halt reason to the bootloader's COM1 port.

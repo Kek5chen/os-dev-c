@@ -6,10 +6,12 @@ use pc_keyboard::{
 pub(crate) mod scan {
     pub(crate) const HOME: u32 = 0xe047;
     pub(crate) const UP: u32 = 0xe048;
+    pub(crate) const PAGE_UP: u32 = 0xe049;
     pub(crate) const LEFT: u32 = 0xe04b;
     pub(crate) const RIGHT: u32 = 0xe04d;
     pub(crate) const END: u32 = 0xe04f;
     pub(crate) const DOWN: u32 = 0xe050;
+    pub(crate) const PAGE_DOWN: u32 = 0xe051;
 }
 
 /// Decodes the PS/2 controller's translated scan code set 1.
